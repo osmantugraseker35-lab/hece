@@ -109,15 +109,42 @@ pub enum ExprKind {
     Not(Box<Expr>),
     Negate(Box<Expr>),
     Binary(BinaryOp, Box<Expr>, Box<Expr>),
-    Call { callee: Box<Expr>, args: Vec<Expr> },
+    Call {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
+    },
     /// `Nokta(x: 1.0, y: 2.0)`, `Var(3)` ya da `Yok`.
-    Construct { name: Name, args: Vec<(Option<Name>, Expr)>, parens: bool },
-    Method { object: Box<Expr>, name: Name, args: Vec<Expr> },
-    Field { object: Box<Expr>, name: Name },
-    Index { object: Box<Expr>, index: Box<Expr> },
-    If { condition: Box<Expr>, then: Block, otherwise: Option<Block> },
-    Match { value: Box<Expr>, arms: Vec<Arm> },
-    Lambda { params: Vec<(Name, Option<TypeExpr>)>, body: Block },
+    Construct {
+        name: Name,
+        args: Vec<(Option<Name>, Expr)>,
+        parens: bool,
+    },
+    Method {
+        object: Box<Expr>,
+        name: Name,
+        args: Vec<Expr>,
+    },
+    Field {
+        object: Box<Expr>,
+        name: Name,
+    },
+    Index {
+        object: Box<Expr>,
+        index: Box<Expr>,
+    },
+    If {
+        condition: Box<Expr>,
+        then: Block,
+        otherwise: Option<Block>,
+    },
+    Match {
+        value: Box<Expr>,
+        arms: Vec<Arm>,
+    },
+    Lambda {
+        params: Vec<(Name, Option<TypeExpr>)>,
+        body: Block,
+    },
     /// Çözümlenemeyen yer. Hatası bildirilmiştir.
     Error,
 }

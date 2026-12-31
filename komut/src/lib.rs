@@ -36,7 +36,7 @@ fn read_text(caller: &mut Call, length: i32) -> String {
     let memory = memory(caller);
     let bytes = &memory.data(&caller)[..length as usize * 4];
     let code = |word: &[u8]| u32::from_le_bytes(word.try_into().unwrap());
-    bytes.chunks_exact(4).map(|word| char::from_u32(code(word)).unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
+    bytes.as_chunks::<4>().0.iter().map(|word| char::from_u32(code(word)).unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
 }
 
 fn write_text(caller: &mut Call, text: &str) -> wasmtime::Result<i32> {
@@ -100,7 +100,12 @@ pub struct Runner {
 impl Default for Runner {
     fn default() -> Self {
         let mut config = Config::new();
-        config.wasm_function_references(true).wasm_gc(true).collector(Collector::Copying).async_stack_size(THREAD_STACK).max_wasm_stack(WASM_STACK);
+        config
+            .wasm_function_references(true)
+            .wasm_gc(true)
+            .collector(Collector::Copying)
+            .async_stack_size(THREAD_STACK)
+            .max_wasm_stack(WASM_STACK);
         let engine = Engine::new(&config).expect("sabit ayarlar geçerli");
         let linker = link(&engine).expect("adlar farklı");
         Runner { engine, linker }
@@ -109,7 +114,13 @@ impl Default for Runner {
 
 impl Runner {
     /// `seed` verilmezse `rastgele()` her çalıştırmada başka sayı üretir.
-    pub fn run(&self, wasm: &[u8], input: Box<dyn BufRead + Send>, output: Box<dyn Write + Send>, seed: Option<u64>) -> Result<(), Failure> {
+    pub fn run(
+        &self,
+        wasm: &[u8],
+        input: Box<dyn BufRead + Send>,
+        output: Box<dyn Write + Send>,
+        seed: Option<u64>,
+    ) -> Result<(), Failure> {
         let random = seed.unwrap_or_else(|| SystemTime::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_nanos() as u64));
         let mut store = Store::new(&self.engine, Host { input, output, failure: None, random, started: Instant::now() });
         let result = Module::new(&self.engine, wasm)

@@ -208,21 +208,22 @@ impl Parser {
         while first > 0 && !self.tokens[first].after_newline {
             first -= 1;
         }
-        if let TokenKind::Name(word) | TokenKind::TypeName(word) = &self.tokens[first].kind {
-            if let Some(keyword) = keyword_like(word) {
-                let error = Diagnostic::new(self.tokens[first].span, format!("`{word}` burada anlaşılmadı.")).hint(format!("`{keyword}` mi demek istedin?"));
-                return self.fail(error);
-            }
+        if let TokenKind::Name(word) | TokenKind::TypeName(word) = &self.tokens[first].kind
+            && let Some(keyword) = keyword_like(word)
+        {
+            let error = Diagnostic::new(self.tokens[first].span, format!("`{word}` burada anlaşılmadı."))
+                .hint(format!("`{keyword}` mi demek istedin?"));
+            return self.fail(error);
         }
         if self.is("=") {
             let error = Diagnostic::new(self.span(), "`=` burada kullanılamaz.").hint("Karşılaştırma `==` ile yazılır.");
             return self.fail(error);
         }
-        if let TokenKind::Name(name) = &self.tokens[self.at - 1].kind {
-            if matches!(self.token().kind, TokenKind::Name(_) | TokenKind::Int(_) | TokenKind::Float(_) | TokenKind::Text(_)) {
-                let error = Diagnostic::new(self.span(), "Satır sonu bekleniyordu.").hint(format!("İşlev parantezle çağrılır: {name}(...)"));
-                return self.fail(error);
-            }
+        if let TokenKind::Name(name) = &self.tokens[self.at - 1].kind
+            && matches!(self.token().kind, TokenKind::Name(_) | TokenKind::Int(_) | TokenKind::Float(_) | TokenKind::Text(_))
+        {
+            let error = Diagnostic::new(self.span(), "Satır sonu bekleniyordu.").hint(format!("İşlev parantezle çağrılır: {name}(...)"));
+            return self.fail(error);
         }
         self.unexpected("Satır sonu")
     }
@@ -262,7 +263,8 @@ impl Parser {
     fn field(&mut self) -> Parsed<Field> {
         let name = self.name("Ad")?;
         if !self.is(":") {
-            let error = Diagnostic::new(name.span, format!("`{}` için tür yazılmamış.", name.text)).hint(format!("Örneğin: {}: tam", name.text));
+            let error =
+                Diagnostic::new(name.span, format!("`{}` için tür yazılmamış.", name.text)).hint(format!("Örneğin: {}: tam", name.text));
             return self.fail(error);
         }
         self.expect(":")?;
@@ -398,7 +400,11 @@ impl Parser {
             }
             TokenKind::Keyword(keyword @ (Keyword::Function | Keyword::Struct | Keyword::Enum)) => {
                 let error = Diagnostic::new(start, format!("`{}` yalnızca dosyanın en üst düzeyinde yazılır.", keyword.text()));
-                let error = if keyword == Keyword::Function { error.hint("İçeride `sabit f = x -> x * 2` gibi adsız işlev kullan.") } else { error };
+                let error = if keyword == Keyword::Function {
+                    error.hint("İçeride `sabit f = x -> x * 2` gibi adsız işlev kullan.")
+                } else {
+                    error
+                };
                 return self.fail(error);
             }
             _ => {
@@ -429,7 +435,8 @@ impl Parser {
         let name = self.name("Değişken adı")?;
         let ty = if self.eat(":") { Some(self.type_expr()?) } else { None };
         if !self.is("=") {
-            let error = Diagnostic::new(name.span, format!("`{}` bir değerle başlamalı.", name.text)).hint(format!("Örneğin: {} = 0", name.text));
+            let error =
+                Diagnostic::new(name.span, format!("`{}` bir değerle başlamalı.", name.text)).hint(format!("Örneğin: {} = 0", name.text));
             return self.fail(error);
         }
         self.at += 1;
@@ -557,7 +564,10 @@ impl Parser {
         }
         let value = self.deeper(Self::unary)?;
         let span = start.to(value.span);
-        Ok(Expr { kind: if let ExprKind::Float(value) = value.kind { ExprKind::Float(-value) } else { ExprKind::Negate(Box::new(value)) }, span })
+        Ok(Expr {
+            kind: if let ExprKind::Float(value) = value.kind { ExprKind::Float(-value) } else { ExprKind::Negate(Box::new(value)) },
+            span,
+        })
     }
 
     fn postfix(&mut self) -> Parsed<Expr> {

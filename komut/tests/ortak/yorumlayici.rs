@@ -447,7 +447,8 @@ impl Interpreter<'_> {
             Value::Struct(id, fields) => {
                 let item = &self.program.structs[*id];
                 let fields = fields.borrow();
-                let fields: Vec<String> = item.fields.iter().zip(fields.iter()).map(|((name, _), value)| format!("{name}: {}", self.show(value))).collect();
+                let fields: Vec<String> =
+                    item.fields.iter().zip(fields.iter()).map(|((name, _), value)| format!("{name}: {}", self.show(value))).collect();
                 format!("{}({})", item.name, fields.join(", "))
             }
             Value::Enum(id, variant, fields) => {
@@ -475,12 +476,14 @@ impl Interpreter<'_> {
             ("_kesir_metni", [value]) => text(&number::show(value.float())),
             ("_kesire", [value]) => Value::Float(number::read(&value.chars().iter().collect::<String>())),
             // Özetin değeri görünmez, yalnızca eşitlerin aynı olması gerekir.
-            ("özet", [value]) => Value::Int(self.show(value).replace("-0.0", "0.0").bytes().fold(7, |h, b| (h * 31 + b as i64) % 1_000_003)),
+            ("özet", [value]) => {
+                Value::Int(self.show(value).replace("-0.0", "0.0").bytes().fold(7, |h, b| (h * 31 + b as i64) % 1_000_003))
+            }
             ("_karıştır", [a, b]) => Value::Int((a.int() % 1_000_003 * 31 + b.int() % 1_000_003) % 1_000_003),
             ("kesir", [value]) => Value::Float(value.int() as f64),
             ("tam", [value]) => {
                 let value = value.float();
-                if !(-9.223372036854775808e18..9.223372036854775808e18).contains(&value) {
+                if !(-9.223_372_036_854_776e18..9.223_372_036_854_776e18).contains(&value) {
                     return self.fail(Fault::FloatToInt, 0, 0, here);
                 }
                 Value::Int(value as i64)

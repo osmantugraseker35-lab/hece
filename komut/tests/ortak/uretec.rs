@@ -381,7 +381,10 @@ impl Generator {
             },
             Ty::Float => self.random.pick(&["0.0", "1.5", "-2.25", "1e300", "0.1", "3.0", "-0.0", "1234.5678"]).into(),
             Ty::Bool => self.random.pick(&["doğru", "yanlış"]).into(),
-            Ty::Text => self.random.pick(&["\"\"", "\"a\"", "\"Çiçek\"", "\"ığdır\"", "\"İ I i ı\"", "\"x\\\"y\\n\"", "\"😀 z\"", "\"a,b,,c\""]).into(),
+            Ty::Text => self
+                .random
+                .pick(&["\"\"", "\"a\"", "\"Çiçek\"", "\"ığdır\"", "\"İ I i ı\"", "\"x\\\"y\\n\"", "\"😀 z\"", "\"a,b,,c\""])
+                .into(),
             Ty::List(_) => "[]".into(),
             Ty::Option(_) => "Yok".into(),
             Ty::Map(_) => "sözlük()".into(),
@@ -439,7 +442,7 @@ impl Generator {
             }
             2 => {
                 let from = self.ty(1);
-                let (value, body) = (self.annotated(&from, depth), self.lambda(&[from.clone()], ty, depth));
+                let (value, body) = (self.annotated(&from, depth), self.lambda(std::slice::from_ref(&from), ty, depth));
                 return format!("uygula({value}, {body})");
             }
             _ => {}
@@ -517,7 +520,11 @@ impl Generator {
             Ty::Map(_) => "sözlük()".into(),
             Ty::Point => {
                 let (x, y, name) = (self.expr(&Ty::Int, depth), self.expr(&Ty::Float, depth), self.expr(&Ty::Text, depth));
-                if self.random.chance(50) { format!("Konum(x: {x}, y: {y}, ad: {name})") } else { format!("Konum(ad: {name}, x: {x}, y: {y})") }
+                if self.random.chance(50) {
+                    format!("Konum(x: {x}, y: {y}, ad: {name})")
+                } else {
+                    format!("Konum(ad: {name}, x: {x}, y: {y})")
+                }
             }
             Ty::Shape => match self.random.below(4) {
                 0 => format!("Daire({})", self.expr(&Ty::Float, depth)),

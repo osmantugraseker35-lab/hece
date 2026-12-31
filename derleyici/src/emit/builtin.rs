@@ -189,7 +189,8 @@ fn list_function(func: &mut Func, name: &str, item: &Type) {
     let program = func.emitter.program;
     let items = func.emitter.types.items(program, item);
     let list = func.emitter.types.list(program, item);
-    let (length, array) = (I::StructGet { struct_type_index: list, field_index: 0 }, I::StructGet { struct_type_index: list, field_index: 1 });
+    let (length, array) =
+        (I::StructGet { struct_type_index: list, field_index: 0 }, I::StructGet { struct_type_index: list, field_index: 1 });
     match name {
         "uzunluk" => func.all([I::LocalGet(0), length, I::I64ExtendI32U]),
         "dilim" => {
@@ -227,7 +228,15 @@ fn list_function(func: &mut Func, name: &str, item: &Type) {
             // Belleğe sığmayacak boyda motor kendisi durur.
             func.all([I::LocalGet(0), I::I64Const(i32::MAX as i64), I::I64GtS]);
             func.fail_here(Fault::Overflow, I::I64Const(0), I::I64Const(0));
-            func.all([I::LocalGet(0), I::I32WrapI64, I::LocalGet(1), I::LocalGet(0), I::I32WrapI64, I::ArrayNew(items), I::StructNew(list)]);
+            func.all([
+                I::LocalGet(0),
+                I::I32WrapI64,
+                I::LocalGet(1),
+                I::LocalGet(0),
+                I::I32WrapI64,
+                I::ArrayNew(items),
+                I::StructNew(list),
+            ]);
         }
     }
 }
@@ -261,7 +270,15 @@ pub fn runtime(emitter: &mut Emitter, runtime: Runtime) -> Compiled {
             let (made, i) = (func.scratch(string), func.new_local(ValType::I32));
             func.all([I::LocalGet(0), I::ArrayNewDefault(text), I::LocalSet(made)]);
             func.count(i, 0, |func| {
-                func.all([I::LocalGet(made), I::LocalGet(i), I::LocalGet(i), I::I32Const(2), I::I32Shl, I::I32Load(WORD), I::ArraySet(text)]);
+                func.all([
+                    I::LocalGet(made),
+                    I::LocalGet(i),
+                    I::LocalGet(i),
+                    I::I32Const(2),
+                    I::I32Shl,
+                    I::I32Load(WORD),
+                    I::ArraySet(text),
+                ]);
             });
             func.push(I::LocalGet(made));
         }
@@ -292,7 +309,17 @@ pub fn runtime(emitter: &mut Emitter, runtime: Runtime) -> Compiled {
             let position = |func: &mut Func| func.push(I::LocalGet(2));
             func.all([I::LocalGet(0), I::LocalGet(1), I::I64Mul, I::LocalSet(product)]);
             // İkisi de 32 bite sığıyorsa taşamaz, çoğu çarpma buradan çıkar.
-            func.all([I::LocalGet(0), I::I64Extend32S, I::LocalGet(0), I::I64Eq, I::LocalGet(1), I::I64Extend32S, I::LocalGet(1), I::I64Eq, I::I32And]);
+            func.all([
+                I::LocalGet(0),
+                I::I64Extend32S,
+                I::LocalGet(0),
+                I::I64Eq,
+                I::LocalGet(1),
+                I::I64Extend32S,
+                I::LocalGet(1),
+                I::I64Eq,
+                I::I32And,
+            ]);
             func.open(I::If(BlockType::Empty));
             func.all([I::LocalGet(product), I::Return]);
             func.close();

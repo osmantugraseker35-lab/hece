@@ -56,7 +56,11 @@ fn fields_of(program: &Program, ty: &Type) -> Vec<(String, Type)> {
 
 fn variants_of(program: &Program, ty: &Type) -> Vec<(String, Vec<Type>)> {
     let Type::Enum(id, args) = ty else { return Vec::new() };
-    program.enums[*id].variants.iter().map(|(name, fields)| (name.to_string(), fields.iter().map(|ty| ty.substitute(args)).collect())).collect()
+    program.enums[*id]
+        .variants
+        .iter()
+        .map(|(name, fields)| (name.to_string(), fields.iter().map(|ty| ty.substitute(args)).collect()))
+        .collect()
 }
 
 fn all(conditions: Vec<Expr>) -> Expr {
@@ -179,11 +183,14 @@ pub fn text(emitter: &mut Emitter, ty: &Type) -> Compiled {
             })
         }
         Type::Bool => expr(
-            ExprKind::If { condition: Box::new(builder.get(this)), then: block(literal("doğru")), otherwise: Some(block(literal("yanlış"))) },
+            ExprKind::If {
+                condition: Box::new(builder.get(this)),
+                then: block(literal("doğru")),
+                otherwise: Some(block(literal("yanlış"))),
+            },
             Type::Text,
         ),
         _ => literal("<işlev>"),
     };
     builder.finish(emitter, 1, value)
 }
-

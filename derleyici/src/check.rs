@@ -364,7 +364,14 @@ impl Checker {
         let checked = self.body(block, &Type::Unit, block.span);
         let body = self.finish(checked);
         let name = "ana".into();
-        self.program.functions.push(Function { name, span: block.span, generics: Vec::new(), params: Vec::new(), result: Type::Unit, body });
+        self.program.functions.push(Function {
+            name,
+            span: block.span,
+            generics: Vec::new(),
+            params: Vec::new(),
+            result: Type::Unit,
+            body,
+        });
         self.program.functions.len() - 1
     }
 
@@ -453,7 +460,11 @@ impl Checker {
                     None => value.ty.clone(),
                 };
                 if self.scopes.last().unwrap().contains_key(&name.text) {
-                    self.error_hint(name.span, format!("`{}` bu blokta zaten tanımlı.", name.text), "Yeni değer vermek için başına bir şey yazmadan `=` kullan.");
+                    self.error_hint(
+                        name.span,
+                        format!("`{}` bu blokta zaten tanımlı.", name.text),
+                        "Yeni değer vermek için başına bir şey yazmadan `=` kullan.",
+                    );
                 }
                 Stmt::Let(self.declare(name, ty, *mutable), value)
             }
@@ -531,7 +542,11 @@ impl Checker {
                     Type::Error => Type::Error,
                     other => {
                         let message = format!("`{}` üzerinde dolaşılamaz.", self.show(&other));
-                        let hint = if other == Type::Int { "Sayılar için aralık yaz: her i içinde 0..n" } else { "Liste, metin ya da aralık olmalı." };
+                        let hint = if other == Type::Int {
+                            "Sayılar için aralık yaz: her i içinde 0..n"
+                        } else {
+                            "Liste, metin ya da aralık olmalı."
+                        };
                         self.error_hint(value.span, message, hint);
                         Type::Error
                     }
@@ -689,13 +704,13 @@ impl Checker {
             ast::TextPart::Text(text) => Expr { kind: ExprKind::Text(text.as_str().into()), ty: Type::Text, span: Span::default() },
             ast::TextPart::Code(expr) => {
                 let value = self.expr(expr, None);
-                if self.shallow(&value.ty) == Type::Text { value } else { self.to_text(value) }
+                if self.shallow(&value.ty) == Type::Text { value } else { self.text_of(value) }
             }
         });
         ExprKind::Concat(parts.collect())
     }
 
-    fn to_text(&mut self, value: Expr) -> Expr {
+    fn text_of(&mut self, value: Expr) -> Expr {
         let function = self.functions["metin"].iter().copied().find(|id| self.program.functions[*id].span.in_prelude()).unwrap();
         let span = value.span;
         Expr { kind: ExprKind::Call { function, types: vec![value.ty.clone()], args: vec![value] }, ty: Type::Text, span }
@@ -714,7 +729,11 @@ impl Checker {
             _ => None,
         };
         let Some(function) = self.choose(&candidates, first.as_ref()) else {
-            self.error_hint(span, format!("Birden çok `{name}` var, hangisi olduğu belli değil."), format!("Adsız işlev yaz: x -> {name}(x)"));
+            self.error_hint(
+                span,
+                format!("Birden çok `{name}` var, hangisi olduğu belli değil."),
+                format!("Adsız işlev yaz: x -> {name}(x)"),
+            );
             return span_error(Type::Error, span);
         };
         let types: Vec<Type> = self.program.functions[function].generics.clone().iter().map(|_| self.fresh()).collect();
@@ -753,10 +772,10 @@ impl Checker {
     }
 
     fn call(&mut self, callee: &ast::Expr, args: &[ast::Expr], span: Span) -> Expr {
-        if let ast::ExprKind::Name(name) = &callee.kind {
-            if self.lookup(name).is_none() {
-                return self.call_named(&Name { text: name.clone(), span: callee.span }, None, args, span);
-            }
+        if let ast::ExprKind::Name(name) = &callee.kind
+            && self.lookup(name).is_none()
+        {
+            return self.call_named(&Name { text: name.clone(), span: callee.span }, None, args, span);
         }
         let callee = self.expr(callee, None);
         self.call_value(callee, args, span)
@@ -875,9 +894,8 @@ impl Checker {
                 let fields = self.program.structs[*id].fields.iter().map(|(field, _)| &**field);
                 suggest(error, closest(&name.text, fields.chain(self.functions.keys().map(|name| &**name))))
             }
-            _ if self.functions.contains_key(&name.text) => {
-                Diagnostic::new(name.span, format!("`{}` bir işlev.", name.text)).hint(format!("Çağırmak için parantez koy: .{}()", name.text))
-            }
+            _ if self.functions.contains_key(&name.text) => Diagnostic::new(name.span, format!("`{}` bir işlev.", name.text))
+                .hint(format!("Çağırmak için parantez koy: .{}()", name.text)),
             _ => {
                 let error = Diagnostic::new(name.span, format!("`{}` türünde `{}` yok.", self.show(&ty), name.text));
                 suggest(error, closest(&name.text, self.functions.keys().map(|name| &**name)))
@@ -1001,7 +1019,8 @@ impl Checker {
     fn arithmetic(&mut self, op: BinaryOp, a: &Type, b: &Type, span: Span) -> Type {
         let (left, right) = (self.shallow(a), self.shallow(b));
         if !self.unify(a, b) {
-            let error = Diagnostic::new(span, format!("`{}` ile `{}` arasında `{}` kullanılamaz.", self.show(a), self.show(b), op.symbol()));
+            let error =
+                Diagnostic::new(span, format!("`{}` ile `{}` arasında `{}` kullanılamaz.", self.show(a), self.show(b), op.symbol()));
             self.errors.push(match (left, right) {
                 (Type::Int, Type::Float) | (Type::Float, Type::Int) => error.hint("Tam sayıyı `kesir(...)` ile çevir."),
                 (Type::Text, _) | (_, Type::Text) if op == BinaryOp::Add => error.hint("Metnin içine değer koymak için \"{...}\" yaz."),
@@ -1257,7 +1276,11 @@ impl Checker {
             }
         }
         if let Some(example) = coverage::missing(&self.program, ty, &patterns).filter(|_| !arms.is_empty()) {
-            let hint = if example == "_" { "Kalanlar için `_ -> ...` ekle.".into() } else { format!("`{example} -> ...` ya da `_ -> ...` ekle.") };
+            let hint = if example == "_" {
+                "Kalanlar için `_ -> ...` ekle.".into()
+            } else {
+                format!("`{example} -> ...` ya da `_ -> ...` ekle.")
+            };
             errors.push(Diagnostic::new(span, format!("Karşılanmayan durum var: `{example}`")).hint(hint));
         }
         self.errors.append(&mut errors);
@@ -1276,9 +1299,10 @@ fn unfinished(ty: &Type) -> Option<Unfinished> {
         Type::Unit | Type::Never => Some(Unfinished::Unit),
         Type::List(item) => unfinished(item),
         Type::Struct(_, args) | Type::Enum(_, args) => args.iter().find_map(unfinished),
-        Type::Function(params, result) => {
-            params.iter().find_map(unfinished).or_else(|| if matches!(**result, Type::Unit | Type::Never) { None } else { unfinished(result) })
-        }
+        Type::Function(params, result) => params
+            .iter()
+            .find_map(unfinished)
+            .or_else(|| if matches!(**result, Type::Unit | Type::Never) { None } else { unfinished(result) }),
         _ => None,
     }
 }

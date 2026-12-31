@@ -73,8 +73,8 @@ keywords! {
 
 /// Uzun olan önce denenir.
 const SYMBOLS: &[&str] = &[
-    "..=", "->", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "%=", "..", "(", ")", "[", "]", "{", "}", "<", ">", "=", "+", "-",
-    "*", "/", "%", ",", ":", ".", "_",
+    "..=", "->", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=", "%=", "..", "(", ")", "[", "]", "{", "}", "<", ">", "=", "+", "-", "*",
+    "/", "%", ",", ":", ".", "_",
 ];
 
 pub fn lex(source: &str, base: u32) -> (Vec<Token>, Vec<Diagnostic>) {
@@ -258,7 +258,9 @@ impl Lexer<'_> {
                         // İçeride açılmış görünen metinlerin hataları bunun sonucudur.
                         self.errors.truncate(errors);
                         let span = Span { end: self.base + at as u32 + 1, ..self.span(at) };
-                        self.errors.push(Diagnostic::new(span, "Metnin içindeki `{` kapanmamış.").hint("Ayracın kendisini yazmak için \\{ kullan."));
+                        self.errors.push(
+                            Diagnostic::new(span, "Metnin içindeki `{` kapanmamış.").hint("Ayracın kendisini yazmak için \\{ kullan."),
+                        );
                         break;
                     }
                     self.at += 1;

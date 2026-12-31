@@ -90,7 +90,10 @@ pub struct Function {
 pub enum Body {
     Builtin,
     /// İlk yerel değişkenler parametrelerdir.
-    Code { locals: Vec<Local>, block: Block },
+    Code {
+        locals: Vec<Local>,
+        block: Block,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -165,18 +168,44 @@ pub enum ExprKind {
     Not(Box<Expr>),
     Negate(Box<Expr>),
     Binary(BinaryOp, Box<Expr>, Box<Expr>),
-    Call { function: FunctionId, types: Vec<Type>, args: Vec<Expr> },
-    CallValue { callee: Box<Expr>, args: Vec<Expr> },
+    Call {
+        function: FunctionId,
+        types: Vec<Type>,
+        args: Vec<Expr>,
+    },
+    CallValue {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
+    },
     /// Adı verilmiş işlevin değer olarak kullanılması.
-    Function { function: FunctionId, types: Vec<Type> },
+    Function {
+        function: FunctionId,
+        types: Vec<Type>,
+    },
     Lambda(Box<Lambda>),
     /// Alanlar yazıldıkları sırada hesaplanır.
     Struct(Vec<(usize, Expr)>),
-    Variant { variant: usize, args: Vec<Expr> },
-    Field { object: Box<Expr>, field: usize },
-    Index { object: Box<Expr>, index: Box<Expr> },
-    If { condition: Box<Expr>, then: Block, otherwise: Option<Block> },
-    Match { value: Box<Expr>, arms: Vec<Arm> },
+    Variant {
+        variant: usize,
+        args: Vec<Expr>,
+    },
+    Field {
+        object: Box<Expr>,
+        field: usize,
+    },
+    Index {
+        object: Box<Expr>,
+        index: Box<Expr>,
+    },
+    If {
+        condition: Box<Expr>,
+        then: Block,
+        otherwise: Option<Block>,
+    },
+    Match {
+        value: Box<Expr>,
+        arms: Vec<Arm>,
+    },
     Error,
 }
 

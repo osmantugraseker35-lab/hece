@@ -3,6 +3,7 @@ name = "hece-derleyici"
 description = "hece dilinin derleyicisi: kaynak metinden WebAssembly'ye"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

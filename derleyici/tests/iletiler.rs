@@ -64,14 +64,8 @@ fn adlar() {
 #[test]
 fn turler() {
     check("sabit x: kesir = 1 + 2\nyaz(x)", &[]);
-    check(
-        "sabit n = 3\nsabit x: kesir = n",
-        &["2:18 `kesir` bekleniyordu, `tam` geldi. | Kesire çevirmek için `kesir(...)` kullan."],
-    );
-    check(
-        "yaz(\"a\" + 3)",
-        &["1:5 `metin` ile `tam` arasında `+` kullanılamaz. | Metnin içine değer koymak için \"{...}\" yaz."],
-    );
+    check("sabit n = 3\nsabit x: kesir = n", &["2:18 `kesir` bekleniyordu, `tam` geldi. | Kesire çevirmek için `kesir(...)` kullan."]);
+    check("yaz(\"a\" + 3)", &["1:5 `metin` ile `tam` arasında `+` kullanılamaz. | Metnin içine değer koymak için \"{...}\" yaz."]);
     check(
         "sabit x = [1].ilk() + 1",
         &["1:11 `Seçenek<tam>` ile `tam` arasında `+` kullanılamaz. | Değer olmayabilir. `seç` ile bak ya da `.yoksa(...)` ile yedek ver."],
@@ -87,7 +81,9 @@ fn turler() {
 fn islevler() {
     check(
         "işlev f(a: tam) -> tam { eğer a > 0 { dön 1 } }",
-        &["1:26 `tam` bekleniyordu, `hiç` geldi. | Değer vermesi gereken bloğun son satırı bir ifade olmalı, `eğer` ise `değilse` ile bitmeli."],
+        &[
+            "1:26 `tam` bekleniyordu, `hiç` geldi. | Değer vermesi gereken bloğun son satırı bir ifade olmalı, `eğer` ise `değilse` ile bitmeli.",
+        ],
     );
     check(
         "işlev f() -> tam {\n  sabit a = 1\n}",
