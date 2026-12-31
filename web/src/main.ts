@@ -95,6 +95,13 @@ function changed(): void {
   }, 300);
 }
 
+// Sekme yazdıktan hemen sonra kapanırsa bekleyen değişiklik kaybolmasın.
+addEventListener('pagehide', () => {
+  if (checking === undefined) return;
+  clearTimeout(checking);
+  save();
+});
+
 function mark(problems: Problem[]): void {
   const length = editor.state.doc.length;
   const diagnostics = problems.map(({ from, to, message, hint }) => ({
