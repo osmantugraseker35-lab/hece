@@ -2,6 +2,8 @@
 
 mod ortak;
 
+use std::time::Instant;
+
 use calistirici::Runner;
 use ortak::{run, uretec, with_stack, yorumlayici};
 
@@ -32,7 +34,11 @@ fn wasm_yorumlayiciyla_ayni_sonucu_verir() {
                     let runner = Runner::default();
                     let mut failed = 0;
                     for seed in (first + worker..first + total).step_by(threads as usize) {
+                        let started = Instant::now();
                         failed += u64::from(compare(&runner, seed).unwrap_or_else(|difference| panic!("{difference}")));
+                        if started.elapsed().as_secs() >= 2 {
+                            println!("tohum {seed} uzun sürdü: {:?}", started.elapsed());
+                        }
                     }
                     failed
                 })

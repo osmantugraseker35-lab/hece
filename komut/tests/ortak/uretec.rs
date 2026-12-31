@@ -98,6 +98,9 @@ işlev değiştir_ilk<T>(liste: [T], yeni: T) -> [T] {
 }
 
 işlev uygula<A, B>(x: A, f: (A) -> B) -> B { f(x) }
+
+// Döngüde kendine eklenen metin katlanarak büyümesin.
+işlev kısa(m: metin) -> metin { m.dilim(0, küçüğü(20, m.uzunluk())) }
 ";
 
 pub fn program(seed: u64) -> String {
@@ -151,11 +154,12 @@ impl Generator {
     }
 
     fn scoped(&mut self, body: impl FnOnce(&mut Self)) {
-        let count = self.vars.len();
+        let (vars, functions) = (self.vars.len(), self.functions.len());
         self.indent += 1;
         body(self);
         self.indent -= 1;
-        self.vars.truncate(count);
+        self.vars.truncate(vars);
+        self.functions.truncate(functions);
     }
 
     fn function(&mut self) {
@@ -193,7 +197,7 @@ impl Generator {
             return self.line("yaz(0)");
         }
         self.budget -= 1;
-        match self.random.below(if depth == 0 { 8 } else { 17 }) {
+        match self.random.below(if depth == 0 { 8 } else { 19 }) {
             0..=2 => {
                 let ty = self.ty(2);
                 let value = self.expr(&ty, 3);
@@ -250,7 +254,8 @@ impl Generator {
                 self.line("}");
                 self.vars.push(Var { name, ty: Ty::Int, mutable: false });
             }
-            15 => {
+            15 | 16 => self.counter(),
+            17 => {
                 let value = self.expr(&Ty::Shape, 2);
                 self.line(&format!("seç {value} {{"));
                 self.indent += 1;
@@ -275,6 +280,24 @@ impl Generator {
         }
     }
 
+    /// Yakaladığı değişkeni değiştiren işlev; değişken dışarıda da değişir.
+    fn counter(&mut self) {
+        let (count, name) = (self.fresh("d"), self.fresh("g"));
+        let start = self.random.below(9);
+        self.line(&format!("değişken {count} = {start}"));
+        self.vars.push(Var { name: count.clone(), ty: Ty::Int, mutable: true });
+        self.line(&format!("sabit {name} = (a: tam) -> {{"));
+        self.scoped(|this| {
+            this.vars.push(Var { name: "a".into(), ty: Ty::Int, mutable: false });
+            this.line(&format!("{count} = ({count} + a % 100) % 1000"));
+            let condition = this.expr(&Ty::Bool, 1);
+            this.line(&format!("eğer {condition} {{ dön {count} * 2 }}"));
+            this.line(&count);
+        });
+        self.line("}");
+        self.functions.push(Function { name, params: vec![Ty::Int], result: Ty::Int });
+    }
+
     fn for_body(&mut self, name: String, ty: Ty, depth: usize) {
         self.loops += 1;
         self.vars.push(Var { name, ty, mutable: false });
@@ -291,11 +314,15 @@ impl Generator {
         }
         let target = targets[self.random.below(targets.len())];
         let (name, ty) = (self.vars[target].name.clone(), self.vars[target].ty.clone());
-        let value = self.expr(&ty, 3);
+        let mut value = self.expr(&ty, 3);
+        if ty == Ty::Text {
+            value = format!("kısa({value})");
+        } else if self.loops > 0 && !matches!(ty, Ty::Int | Ty::Float | Ty::Bool) {
+            value = self.literal(&ty);
+        }
         let op = match ty {
             Ty::Int => self.random.pick(&["=", "+=", "-=", "*=", "/=", "%="]),
             Ty::Float => self.random.pick(&["=", "+=", "-=", "*=", "/="]),
-            // Döngüde kendine eklenen metin üstel büyür.
             _ => "=",
         };
         self.line(&format!("{name} {op} {value}"));
@@ -339,7 +366,7 @@ impl Generator {
         let functions = std::mem::take(&mut self.functions);
         let value = self.expr(ty, 1);
         self.functions = functions;
-        value
+        if *ty == Ty::Text { format!("kısa({value})") } else { value }
     }
 
     fn literal(&mut self, ty: &Ty) -> String {
