@@ -1,0 +1,16 @@
+[package]
+name = "hece-tarayici"
+description = "Derleyicinin tarayıcıda çalışan hâli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hece-derleyici = { path = "../derleyici" }
+libm = "0.2"
+wasmprinter = { version = "0.264", default-features = false }

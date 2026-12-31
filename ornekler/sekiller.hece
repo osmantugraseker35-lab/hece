@@ -1,0 +1,24 @@
+// Çeşitler ve `seç`: bir durum unutulursa program derlenmez.
+
+çeşit Şekil {
+  Daire(kesir)
+  Dikdörtgen(kesir, kesir)
+  Nokta
+}
+
+işlev alan(ş: Şekil) -> kesir {
+  seç ş {
+    Daire(r) -> 3.14159 * r * r
+    Dikdörtgen(en, boy) -> en * boy
+    Nokta -> 0
+  }
+}
+
+sabit şekiller = [Daire(1), Dikdörtgen(2, 3.5), Nokta]
+
+her ş içinde şekiller {
+  yaz("{ş} alanı {ş.alan()}")
+}
+
+sabit toplam = şekiller.eşle(alan).indirge(0.0, (t, x) -> t + x)
+yaz("Toplam: {toplam}")

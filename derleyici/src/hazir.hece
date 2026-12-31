@@ -1,0 +1,523 @@
+// Her programda hazır bulunan işlevler. `yerleşik` olanları derleyici üretir, kalanı hece ile yazılıdır.
+// `_` ile başlayan adlar yalnızca bu dosyada kullanılabilir.
+
+çeşit Seçenek<T> {
+  Var(T)
+  Yok
+}
+
+işlev yoksa<T>(s: Seçenek<T>, yedek: T) -> T {
+  seç s {
+    Var(değer) -> değer
+    Yok -> yedek
+  }
+}
+
+işlev var_mı<T>(s: Seçenek<T>) -> mantık {
+  seç s {
+    Var(_) -> doğru
+    Yok -> yanlış
+  }
+}
+
+// Girdi ve çıktı
+
+yerleşik işlev _yaz(m: metin)
+yerleşik işlev _satır() -> tam
+yerleşik işlev _bellekten(uzunluk: tam) -> metin
+yerleşik işlev dur(ileti: metin)
+yerleşik işlev rastgele() -> kesir
+yerleşik işlev zaman() -> kesir
+
+işlev yaz<T>(değer: T) {
+  _yaz(metin(değer))
+}
+
+işlev oku() -> Seçenek<metin> {
+  sabit uzunluk = _satır()
+  eğer uzunluk < 0 { Yok } değilse { Var(_bellekten(uzunluk)) }
+}
+
+işlev rastgele(sınır: tam) -> tam {
+  eğer sınır <= 0 { dur("rastgele: sınır sıfırdan büyük olmalı") }
+  tam(rastgele() * kesir(sınır))
+}
+
+// Sayılar
+
+yerleşik işlev kesir(n: tam) -> kesir
+yerleşik işlev tam(x: kesir) -> tam
+yerleşik işlev karekök(x: kesir) -> kesir
+yerleşik işlev taban(x: kesir) -> kesir
+yerleşik işlev tavan(x: kesir) -> kesir
+yerleşik işlev sin(x: kesir) -> kesir
+yerleşik işlev cos(x: kesir) -> kesir
+yerleşik işlev ln(x: kesir) -> kesir
+yerleşik işlev üs(x: kesir, y: kesir) -> kesir
+yerleşik işlev _kesire(m: metin) -> kesir
+yerleşik işlev _bitler(x: kesir) -> tam
+yerleşik işlev _karıştır(a: tam, b: tam) -> tam
+
+işlev yuvarla(x: kesir) -> kesir {
+  eğer x < 0.0 { -taban(0.5 - x) } değilse { taban(x + 0.5) }
+}
+
+işlev mutlak(n: tam) -> tam { eğer n < 0 { -n } değilse { n } }
+işlev mutlak(x: kesir) -> kesir { eğer x < 0.0 { -x } değilse { x } }
+işlev küçüğü(a: tam, b: tam) -> tam { eğer b < a { b } değilse { a } }
+işlev küçüğü(a: kesir, b: kesir) -> kesir { eğer b < a { b } değilse { a } }
+işlev büyüğü(a: tam, b: tam) -> tam { eğer b > a { b } değilse { a } }
+işlev büyüğü(a: kesir, b: kesir) -> kesir { eğer b > a { b } değilse { a } }
+
+işlev kesir(m: metin) -> Seçenek<kesir> {
+  sabit x = _kesire(m.kırp())
+  eğer x == x { Var(x) } değilse { Yok }
+}
+
+işlev tam(m: metin) -> Seçenek<tam> {
+  sabit k = m.kırp().kodlar()
+  sabit eksi = k.uzunluk() > 0 ve k[0] == 45
+  değişken n = 0
+  değişken i = eğer eksi { 1 } değilse { 0 }
+  eğer i == k.uzunluk() { dön Yok }
+  sürece i < k.uzunluk() {
+    sabit rakam = k[i] - 48
+    eğer rakam < 0 veya rakam > 9 { dön Yok }
+    // Eksi yönde toplanır, en küçük `tam` ancak öyle okunabilir.
+    eğer n < (-9223372036854775808 + rakam) / 10 { dön Yok }
+    n = n * 10 - rakam
+    i += 1
+  }
+  eğer eksi { dön Var(n) }
+  eğer n == -9223372036854775808 { Yok } değilse { Var(-n) }
+}
+
+işlev _tam_metni(n: tam) -> metin {
+  eğer n == 0 { dön "0" }
+  sabit k: [tam] = []
+  değişken kalan = n
+  sürece kalan != 0 {
+    k.ekle(48 + mutlak(kalan % 10))
+    kalan = kalan / 10
+  }
+  eğer n < 0 { k.ekle(45) }
+  kodlardan(k.ters())
+}
+
+// Listeler
+
+yerleşik işlev uzunluk<T>(liste: [T]) -> tam
+yerleşik işlev ekle<T>(liste: [T], değer: T)
+yerleşik işlev çıkar<T>(liste: [T]) -> T
+yerleşik işlev liste<T>(adet: tam, değer: T) -> [T]
+
+işlev boş_mu<T>(liste: [T]) -> mantık { liste.uzunluk() == 0 }
+
+işlev ilk<T>(liste: [T]) -> Seçenek<T> {
+  eğer liste.boş_mu() { Yok } değilse { Var(liste[0]) }
+}
+
+işlev son<T>(liste: [T]) -> Seçenek<T> {
+  eğer liste.boş_mu() { Yok } değilse { Var(liste[liste.uzunluk() - 1]) }
+}
+
+işlev eşle<A, B>(liste: [A], f: (A) -> B) -> [B] {
+  sabit sonuç: [B] = []
+  her x içinde liste { sonuç.ekle(f(x)) }
+  sonuç
+}
+
+işlev süz<T>(liste: [T], koşul: (T) -> mantık) -> [T] {
+  sabit sonuç: [T] = []
+  her x içinde liste {
+    eğer koşul(x) { sonuç.ekle(x) }
+  }
+  sonuç
+}
+
+işlev indirge<A, B>(liste: [A], başlangıç: B, f: (B, A) -> B) -> B {
+  değişken toplam = başlangıç
+  her x içinde liste { toplam = f(toplam, x) }
+  toplam
+}
+
+işlev bul<T>(liste: [T], koşul: (T) -> mantık) -> Seçenek<T> {
+  her x içinde liste {
+    eğer koşul(x) { dön Var(x) }
+  }
+  Yok
+}
+
+işlev içerir<T>(liste: [T], aranan: T) -> mantık {
+  her x içinde liste {
+    eğer x == aranan { dön doğru }
+  }
+  yanlış
+}
+
+işlev ters<T>(liste: [T]) -> [T] {
+  sabit sonuç: [T] = []
+  değişken i = liste.uzunluk()
+  sürece i > 0 {
+    i -= 1
+    sonuç.ekle(liste[i])
+  }
+  sonuç
+}
+
+işlev dilim<T>(liste: [T], baş: tam, son: tam) -> [T] {
+  sabit sonuç: [T] = []
+  her i içinde baş..son { sonuç.ekle(liste[i]) }
+  sonuç
+}
+
+işlev sil<T>(liste: [T], yer: tam) -> T {
+  sabit silinen = liste[yer]
+  her i içinde yer + 1..liste.uzunluk() { liste[i - 1] = liste[i] }
+  liste.çıkar()
+  silinen
+}
+
+// Eşit sayılanların sırası bozulmaz, verilen liste değişmez.
+işlev sırala<T>(liste: [T], önce: (T, T) -> mantık) -> [T] {
+  sabit n = liste.uzunluk()
+  değişken kaynak = liste.dilim(0, n)
+  değişken hedef = liste.dilim(0, n)
+  değişken boy = 1
+  sürece boy < n {
+    değişken baş = 0
+    sürece baş < n {
+      sabit orta = küçüğü(baş + boy, n)
+      sabit son = küçüğü(orta + boy, n)
+      değişken a = baş
+      değişken b = orta
+      her k içinde baş..son {
+        eğer b >= son veya (a < orta ve değil önce(kaynak[b], kaynak[a])) {
+          hedef[k] = kaynak[a]
+          a += 1
+        } değilse {
+          hedef[k] = kaynak[b]
+          b += 1
+        }
+      }
+      baş = son
+    }
+    sabit geçici = kaynak
+    kaynak = hedef
+    hedef = geçici
+    boy *= 2
+  }
+  kaynak
+}
+
+işlev _liste_eşit<T>(a: [T], b: [T]) -> mantık {
+  eğer a.uzunluk() != b.uzunluk() { dön yanlış }
+  her i içinde 0..a.uzunluk() {
+    eğer a[i] != b[i] { dön yanlış }
+  }
+  doğru
+}
+
+işlev _liste_özeti<T>(liste: [T]) -> tam {
+  değişken h = 1
+  her x içinde liste { h = _karıştır(h, özet(x)) }
+  h
+}
+
+işlev _liste_metni<T>(liste: [T]) -> metin {
+  "[" + liste.eşle(x -> _iç_metin(x)).birleştir(", ") + "]"
+}
+
+// Metinler
+
+yerleşik işlev metin<T>(değer: T) -> metin
+yerleşik işlev _iç_metin<T>(değer: T) -> metin
+yerleşik işlev _kesir_metni(x: kesir) -> metin
+yerleşik işlev uzunluk(m: metin) -> tam
+yerleşik işlev dilim(m: metin, baş: tam, son: tam) -> metin
+yerleşik işlev _kod(m: metin, yer: tam) -> tam
+yerleşik işlev kodlar(m: metin) -> [tam]
+yerleşik işlev kodlardan(kodlar: [tam]) -> metin
+
+işlev boş_mu(m: metin) -> mantık { m.uzunluk() == 0 }
+
+işlev kod(harf: metin) -> tam {
+  eğer harf.uzunluk() != 1 { dur("kod: tek harf bekleniyordu") }
+  _kod(harf, 0)
+}
+
+işlev harf(kod: tam) -> metin { kodlardan([kod]) }
+
+işlev birleştir(parçalar: [metin], ayraç: metin) -> metin {
+  sabit ara = ayraç.kodlar()
+  sabit sonuç: [tam] = []
+  her i içinde 0..parçalar.uzunluk() {
+    eğer i > 0 {
+      her k içinde ara { sonuç.ekle(k) }
+    }
+    sabit parça = parçalar[i]
+    her j içinde 0..parça.uzunluk() { sonuç.ekle(_kod(parça, j)) }
+  }
+  kodlardan(sonuç)
+}
+
+işlev _burada(m: metin, aranan: metin, yer: tam) -> mantık {
+  eğer yer + aranan.uzunluk() > m.uzunluk() { dön yanlış }
+  her i içinde 0..aranan.uzunluk() {
+    eğer _kod(m, yer + i) != _kod(aranan, i) { dön yanlış }
+  }
+  doğru
+}
+
+işlev _yeri(m: metin, aranan: metin, baş: tam) -> tam {
+  her i içinde baş..=m.uzunluk() - aranan.uzunluk() {
+    eğer _burada(m, aranan, i) { dön i }
+  }
+  -1
+}
+
+işlev bul(m: metin, aranan: metin) -> Seçenek<tam> {
+  sabit yer = _yeri(m, aranan, 0)
+  eğer yer < 0 { Yok } değilse { Var(yer) }
+}
+
+işlev içerir(m: metin, aranan: metin) -> mantık { _yeri(m, aranan, 0) >= 0 }
+işlev başlar(m: metin, ön: metin) -> mantık { _burada(m, ön, 0) }
+
+işlev biter(m: metin, ek: metin) -> mantık {
+  ek.uzunluk() <= m.uzunluk() ve _burada(m, ek, m.uzunluk() - ek.uzunluk())
+}
+
+işlev böl(m: metin, ayraç: metin) -> [metin] {
+  sabit sonuç: [metin] = []
+  eğer ayraç.boş_mu() {
+    her h içinde m { sonuç.ekle(h) }
+    dön sonuç
+  }
+  değişken baş = 0
+  sürece doğru {
+    sabit yer = _yeri(m, ayraç, baş)
+    eğer yer < 0 {
+      sonuç.ekle(m.dilim(baş, m.uzunluk()))
+      dön sonuç
+    }
+    sonuç.ekle(m.dilim(baş, yer))
+    baş = yer + ayraç.uzunluk()
+  }
+}
+
+işlev değiştir(m: metin, eski: metin, yeni: metin) -> metin {
+  eğer eski.boş_mu() { m } değilse { m.böl(eski).birleştir(yeni) }
+}
+
+işlev tekrarla(m: metin, adet: tam) -> metin { liste(adet, m).birleştir("") }
+
+işlev _boşluk_mu(k: tam) -> mantık { k == 32 veya (k >= 9 ve k <= 13) veya k == 160 }
+
+işlev kırp(m: metin) -> metin {
+  değişken baş = 0
+  değişken son = m.uzunluk()
+  sürece baş < son ve _boşluk_mu(_kod(m, baş)) { baş += 1 }
+  sürece son > baş ve _boşluk_mu(_kod(m, son - 1)) { son -= 1 }
+  m.dilim(baş, son)
+}
+
+// Türkçede I'nın küçüğü ı, İ'nin küçüğü i'dir.
+işlev _küçük(k: tam) -> tam {
+  eğer k == 73 { dön 305 }
+  eğer k == 304 { dön 105 }
+  eğer (k >= 65 ve k <= 90) veya (k >= 192 ve k <= 222 ve k != 215) { dön k + 32 }
+  eğer k == 286 veya k == 350 { dön k + 1 }
+  k
+}
+
+işlev _büyük(k: tam) -> tam {
+  eğer k == 105 { dön 304 }
+  eğer k == 305 { dön 73 }
+  eğer (k >= 97 ve k <= 122) veya (k >= 224 ve k <= 254 ve k != 247) { dön k - 32 }
+  eğer k == 287 veya k == 351 { dön k - 1 }
+  k
+}
+
+işlev küçük_harf(m: metin) -> metin { kodlardan(m.kodlar().eşle(_küçük)) }
+işlev büyük_harf(m: metin) -> metin { kodlardan(m.kodlar().eşle(_büyük)) }
+
+// Alfabedeki yer: ç c'den, ğ g'den sonra; ı i'den önce gelir.
+işlev _sırası(k: tam) -> tam {
+  sabit küçük = _küçük(k)
+  seç küçük {
+    231 -> 99 * 4 + 1
+    287 -> 103 * 4 + 1
+    305 -> 105 * 4 - 1
+    246 -> 111 * 4 + 1
+    351 -> 115 * 4 + 1
+    252 -> 117 * 4 + 1
+    _ -> küçük * 4
+  }
+}
+
+// Eksi: a önce, sıfır: aynı, artı: b önce. Önce büyük küçük harf ayırmadan bakılır.
+işlev karşılaştır(a: metin, b: metin) -> tam {
+  sabit ortak = küçüğü(a.uzunluk(), b.uzunluk())
+  her i içinde 0..ortak {
+    sabit fark = _sırası(_kod(a, i)) - _sırası(_kod(b, i))
+    eğer fark != 0 { dön fark }
+  }
+  eğer a.uzunluk() != b.uzunluk() { dön a.uzunluk() - b.uzunluk() }
+  her i içinde 0..ortak {
+    sabit fark = _kod(a, i) - _kod(b, i)
+    eğer fark != 0 { dön fark }
+  }
+  0
+}
+
+işlev _metin_özeti(m: metin) -> tam {
+  değişken h = 7
+  her i içinde 0..m.uzunluk() { h = _karıştır(h, _kod(m, i)) }
+  h
+}
+
+işlev _tırnakla(m: metin) -> metin {
+  sabit sonuç = [34]
+  her k içinde m.kodlar() {
+    seç k {
+      10 -> {
+        sonuç.ekle(92)
+        sonuç.ekle(110)
+      }
+      34 -> {
+        sonuç.ekle(92)
+        sonuç.ekle(34)
+      }
+      92 -> {
+        sonuç.ekle(92)
+        sonuç.ekle(92)
+      }
+      _ -> sonuç.ekle(k)
+    }
+  }
+  sonuç.ekle(34)
+  kodlardan(sonuç)
+}
+
+// Sözlük: girdiler eklendikleri sırada durur, `_tablo` özetten girdinin yerine gider.
+
+yerleşik işlev özet<T>(değer: T) -> tam
+
+yapı Sözlük<K, V> {
+  _anahtarlar: [K]
+  _değerler: [V]
+  _özetler: [tam]
+  _canlı: [mantık]
+  // Girdinin sırası + 1, boş yer 0.
+  _tablo: [tam]
+  _adet: tam
+}
+
+işlev sözlük<K, V>() -> Sözlük<K, V> {
+  Sözlük(_anahtarlar: [], _değerler: [], _özetler: [], _canlı: [], _tablo: liste(8, 0), _adet: 0)
+}
+
+işlev uzunluk<K, V>(s: Sözlük<K, V>) -> tam { s._adet }
+işlev boş_mu<K, V>(s: Sözlük<K, V>) -> mantık { s._adet == 0 }
+
+işlev _ara<K, V>(s: Sözlük<K, V>, anahtar: K, h: tam) -> tam {
+  sabit boy = s._tablo.uzunluk()
+  değişken yer = h % boy
+  sürece s._tablo[yer] != 0 {
+    sabit i = s._tablo[yer] - 1
+    eğer s._özetler[i] == h ve s._canlı[i] ve s._anahtarlar[i] == anahtar { dön i }
+    yer = (yer + 1) % boy
+  }
+  -1
+}
+
+işlev _yerleştir<K, V>(s: Sözlük<K, V>, anahtar: K, değer: V, h: tam) {
+  s._anahtarlar.ekle(anahtar)
+  s._değerler.ekle(değer)
+  s._özetler.ekle(h)
+  s._canlı.ekle(doğru)
+  s._adet += 1
+  sabit boy = s._tablo.uzunluk()
+  değişken yer = h % boy
+  sürece s._tablo[yer] != 0 { yer = (yer + 1) % boy }
+  s._tablo[yer] = s._anahtarlar.uzunluk()
+}
+
+işlev koy<K, V>(s: Sözlük<K, V>, anahtar: K, değer: V) {
+  sabit h = özet(anahtar)
+  sabit i = _ara(s, anahtar, h)
+  eğer i >= 0 {
+    s._değerler[i] = değer
+    dön
+  }
+  eğer (s._anahtarlar.uzunluk() + 1) * 3 > s._tablo.uzunluk() * 2 {
+    sabit eski_anahtarlar = s._anahtarlar
+    sabit eski_değerler = s._değerler
+    sabit eski_özetler = s._özetler
+    sabit canlı = s._canlı
+    s._anahtarlar = []
+    s._değerler = []
+    s._özetler = []
+    s._canlı = []
+    s._tablo = liste((s._adet + 4) * 3, 0)
+    s._adet = 0
+    her j içinde 0..canlı.uzunluk() {
+      eğer canlı[j] { _yerleştir(s, eski_anahtarlar[j], eski_değerler[j], eski_özetler[j]) }
+    }
+  }
+  _yerleştir(s, anahtar, değer, h)
+}
+
+işlev al<K, V>(s: Sözlük<K, V>, anahtar: K) -> Seçenek<V> {
+  sabit i = _ara(s, anahtar, özet(anahtar))
+  eğer i < 0 { Yok } değilse { Var(s._değerler[i]) }
+}
+
+işlev içerir<K, V>(s: Sözlük<K, V>, anahtar: K) -> mantık { _ara(s, anahtar, özet(anahtar)) >= 0 }
+
+işlev sil<K, V>(s: Sözlük<K, V>, anahtar: K) -> Seçenek<V> {
+  sabit i = _ara(s, anahtar, özet(anahtar))
+  eğer i < 0 { dön Yok }
+  s._canlı[i] = yanlış
+  s._adet -= 1
+  Var(s._değerler[i])
+}
+
+işlev anahtarlar<K, V>(s: Sözlük<K, V>) -> [K] {
+  sabit sonuç: [K] = []
+  her i içinde 0..s._canlı.uzunluk() {
+    eğer s._canlı[i] { sonuç.ekle(s._anahtarlar[i]) }
+  }
+  sonuç
+}
+
+işlev değerler<K, V>(s: Sözlük<K, V>) -> [V] {
+  sabit sonuç: [V] = []
+  her i içinde 0..s._canlı.uzunluk() {
+    eğer s._canlı[i] { sonuç.ekle(s._değerler[i]) }
+  }
+  sonuç
+}
+
+işlev _sözlük_eşit<K, V>(a: Sözlük<K, V>, b: Sözlük<K, V>) -> mantık {
+  eğer a._adet != b._adet { dön yanlış }
+  her k içinde a.anahtarlar() {
+    eğer a.al(k) != b.al(k) { dön yanlış }
+  }
+  doğru
+}
+
+işlev _sözlük_özeti<K, V>(s: Sözlük<K, V>) -> tam {
+  // Sıra sonucu etkilemesin diye girdilerin özetleri toplanır.
+  değişken h = s._adet
+  her k içinde s.anahtarlar() { h = (h + _karıştır(özet(k), özet(s.al(k)))) % 1000000007 }
+  h
+}
+
+işlev _sözlük_metni<K, V>(s: Sözlük<K, V>) -> metin {
+  sabit değerler = s.değerler()
+  sabit parçalar: [metin] = []
+  her k içinde s.anahtarlar() { parçalar.ekle(_iç_metin(k) + ": " + _iç_metin(değerler[parçalar.uzunluk()])) }
+  "Sözlük(" + parçalar.birleştir(", ") + ")"
+}

@@ -1,0 +1,16 @@
+[package]
+name = "hece-derleyici"
+description = "hece dilinin derleyicisi: kaynak metinden WebAssembly'ye"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "hece"
+
+[lints]
+workspace = true
+
+[dependencies]
+wasm-encoder = { version = "0.264", default-features = false }

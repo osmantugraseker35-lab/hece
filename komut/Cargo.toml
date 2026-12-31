@@ -1,0 +1,19 @@
+[package]
+name = "hece"
+description = "hece dilinin komut satırı aracı"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "calistirici"
+
+[lints]
+workspace = true
+
+[dependencies]
+hece-derleyici = { path = "../derleyici" }
+libm = "0.2"
+wasmprinter = { version = "0.264", default-features = false }
+wasmtime = { version = "52.0.1", default-features = false, features = ["cranelift", "gc", "gc-copying", "runtime", "std"] }

@@ -1,0 +1,28 @@
+// Girdideki kelimeleri sayar, en çok geçenleri alfabe sırasıyla yazar.
+
+sabit sayılar: Sözlük<metin, tam> = sözlük()
+
+işlev temizle(kelime: metin) -> metin {
+  kelime.küçük_harf().değiştir(",", "").değiştir(".", "")
+}
+
+sürece doğru {
+  seç oku() {
+    Var(satır) -> {
+      her kelime içinde satır.böl(" ").eşle(temizle).süz(k -> değil k.boş_mu()) {
+        sayılar.koy(kelime, sayılar.al(kelime).yoksa(0) + 1)
+      }
+    }
+    Yok -> kır
+  }
+}
+
+sabit sıralı = sayılar.anahtarlar().sırala((a, b) -> {
+  sabit x = sayılar.al(a).yoksa(0)
+  sabit y = sayılar.al(b).yoksa(0)
+  x > y veya (x == y ve a < b)
+})
+
+her kelime içinde sıralı {
+  yaz("{sayılar.al(kelime).yoksa(0)}  {kelime}")
+}
