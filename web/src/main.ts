@@ -9,6 +9,7 @@ import { Compiler, type Problem } from './compiler.ts';
 import { complete } from './complete.ts';
 import { examples } from './examples.ts';
 import wasmUrl from './hece.wasm?url';
+import { keeper } from './kayitlar.ts';
 import { colors, hece, indentation } from './language.ts';
 import { fromHash, toHash, type Program } from './share.ts';
 import type { Job, News } from './worker.ts';
@@ -234,10 +235,44 @@ runButton.addEventListener('click', () => void start());
 input.addEventListener('input', changed);
 
 for (const [i, example] of examples.entries()) picker.add(new Option(example.title, String(i)));
+/** Seçim kutusu ekrandaki programı gösterir. Örnek değilse adı en üstte yazar. */
+let shown = '';
+function name(title: string): void {
+  picker.querySelector('option:disabled')?.remove();
+  const own = new Option(title, '', true, true);
+  own.disabled = true;
+  picker.add(own, 0);
+  shown = '';
+}
+
+const kept = keeper<Program>({
+  key: 'hece',
+  extension: '.hece',
+  accept: '.hece,.txt,text/plain',
+  suggest: 'programım',
+  current: () => ({ source: source(), input: input.value }),
+  open: (program, title) => {
+    if (worker) finish('');
+    load(program);
+    name(title);
+    output.replaceChildren();
+    status.textContent = '';
+  },
+  toFile: (program) => program.source,
+  fromFile: (text) => ({ source: text, input: '' }),
+});
+shareButton.before(...kept.buttons);
+
 picker.addEventListener('change', () => {
-  if (worker) finish('');
-  load(examples[Number(picker.value)]!);
-  void start();
+  const wanted = picker.value;
+  picker.value = shown;
+  kept.leave(() => {
+    if (worker) finish('');
+    shown = picker.value = wanted;
+    load(examples[Number(wanted)]!);
+    kept.forget();
+    void start();
+  });
 });
 
 shareButton.addEventListener('click', async () => {
@@ -256,13 +291,12 @@ const shared = await fromHash(location.hash);
 const first = shared ?? saved() ?? examples[0]!;
 const same = examples.findIndex((example) => example.source === first.source);
 if (same < 0) {
-  const own = new Option(shared ? 'Paylaşılan program' : 'Son yazdığın', '', true, true);
-  own.disabled = true;
-  picker.add(own, 0);
+  name(shared ? 'Paylaşılan program' : 'Son yazdığın');
 } else {
-  picker.value = String(same);
+  shown = picker.value = String(same);
 }
 load(first);
+if (same >= 0) kept.forget();
 opening = false;
 
 try {
