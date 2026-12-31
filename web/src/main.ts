@@ -257,7 +257,7 @@ const kept = keeper<Program>({
   key: 'hece',
   extension: '.hece',
   accept: '.hece,.txt,text/plain',
-  suggest: 'programım',
+  suggest: document.documentElement.lang === 'en' ? 'my-program' : 'programım',
   current: () => ({ source: source(), input: input.value }),
   open: (program, title) => {
     if (worker) finish('');
