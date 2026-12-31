@@ -35,6 +35,7 @@ pub fn check(prelude: &ast::Program, user: &ast::Program) -> (Program, FunctionI
     }
     let main = checker.main(&user.main);
     checker.errors.sort_by_key(|error| error.span.start);
+    checker.errors.dedup();
     (checker.program, main, checker.errors)
 }
 
