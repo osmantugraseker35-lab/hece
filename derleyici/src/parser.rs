@@ -5,6 +5,7 @@ use std::rc::Rc;
 use crate::ast::*;
 use crate::diagnostic::{Diagnostic, Span, closest, position};
 use crate::lexer::{Keyword, Part, Token, TokenKind, lex};
+use crate::message::{Arg, Code, msg};
 
 /// Hata zaten listeye eklendi, çözümleme geri sarılıyor.
 struct Failed;
@@ -89,31 +90,31 @@ impl Parser {
         Err(Failed)
     }
 
-    fn unexpected<T>(&mut self, wanted: &str) -> Parsed<T> {
+    fn unexpected<T>(&mut self, wanted: impl Into<Arg>) -> Parsed<T> {
         let found = match &self.token().kind {
-            TokenKind::End => "dosya bitti".into(),
-            TokenKind::Name(name) | TokenKind::TypeName(name) => format!("`{name}` geldi"),
-            TokenKind::Keyword(keyword) => format!("`{}` geldi", keyword.text()),
-            TokenKind::Symbol(symbol) => format!("`{symbol}` geldi"),
-            TokenKind::Int(_) | TokenKind::Float(_) => "sayı geldi".into(),
-            TokenKind::Text(_) => "metin geldi".into(),
+            TokenKind::End => msg!(Code::FoundEnd),
+            TokenKind::Name(name) | TokenKind::TypeName(name) => msg!(Code::Found, name),
+            TokenKind::Keyword(keyword) => msg!(Code::Found, keyword.text()),
+            TokenKind::Symbol(symbol) => msg!(Code::Found, symbol),
+            TokenKind::Int(_) | TokenKind::Float(_) => msg!(Code::FoundNumber),
+            TokenKind::Text(_) => msg!(Code::FoundText),
         };
-        let error = Diagnostic::new(self.span(), format!("{wanted} bekleniyordu, {found}."));
+        let error = Diagnostic::new(self.span(), msg!(Code::Expected, wanted.into(), found));
         self.fail(error)
     }
 
     fn expect(&mut self, symbol: &'static str) -> Parsed<Span> {
         let span = self.span();
-        if self.eat(symbol) { Ok(span) } else { self.unexpected(&format!("`{symbol}`")) }
+        if self.eat(symbol) { Ok(span) } else { self.unexpected(format!("`{symbol}`")) }
     }
 
     /// Kullanılmayacak değere ad yerine `_` yazılabilir.
-    fn name_or_blank(&mut self, wanted: &str) -> Parsed<Name> {
+    fn name_or_blank(&mut self, wanted: Code) -> Parsed<Name> {
         let span = self.span();
         if self.eat("_") { Ok(Name { text: "_".into(), span }) } else { self.name(wanted) }
     }
 
-    fn name(&mut self, wanted: &str) -> Parsed<Name> {
+    fn name(&mut self, wanted: Code) -> Parsed<Name> {
         let span = self.span();
         match &self.token().kind {
             TokenKind::Name(text) => {
@@ -122,15 +123,14 @@ impl Parser {
                 Ok(Name { text, span })
             }
             TokenKind::TypeName(text) => {
-                let error = Diagnostic::new(span, format!("{wanted} küçük harfle başlamalı."))
-                    .hint(format!("Büyük harfle başlayan adlar yapı ve çeşitler içindir. `{}` yaz.", lower_first(text)));
+                let error = Diagnostic::new(span, msg!(Code::LowerName, msg!(wanted))).hint(msg!(Code::LowerNameHint, lower_first(text)));
                 self.fail(error)
             }
-            _ => self.unexpected(wanted),
+            _ => self.unexpected(msg!(wanted)),
         }
     }
 
-    fn type_name(&mut self, wanted: &str) -> Parsed<Name> {
+    fn type_name(&mut self, wanted: Code) -> Parsed<Name> {
         let span = self.span();
         match &self.token().kind {
             TokenKind::TypeName(text) => {
@@ -138,8 +138,8 @@ impl Parser {
                 self.at += 1;
                 Ok(Name { text, span })
             }
-            TokenKind::Name(_) => self.fail(Diagnostic::new(span, format!("{wanted} büyük harfle başlamalı."))),
-            _ => self.unexpected(wanted),
+            TokenKind::Name(_) => self.fail(Diagnostic::new(span, msg!(Code::UpperName, msg!(wanted)))),
+            _ => self.unexpected(msg!(wanted)),
         }
     }
 
@@ -159,9 +159,9 @@ impl Parser {
             }
             if !self.eat(",") && !self.is(close) {
                 if self.token().after_newline {
-                    break self.fail(Diagnostic::new(open, format!("Bu ayraç kapanmamış, `{close}` eksik.")));
+                    break self.fail(Diagnostic::new(open, msg!(Code::OpenBracket, close)));
                 }
-                break self.unexpected(&format!("`,` ya da `{close}`"));
+                break self.unexpected(msg!(Code::CommaOr, close));
             }
         };
         self.parens = parens;
@@ -170,7 +170,7 @@ impl Parser {
 
     fn deeper<T>(&mut self, parse: impl FnOnce(&mut Self) -> Parsed<T>) -> Parsed<T> {
         if self.depth >= DEPTH_LIMIT {
-            let error = Diagnostic::new(self.span(), "İfade çok fazla iç içe.");
+            let error = Diagnostic::new(self.span(), msg!(Code::TooNested));
             return self.fail(error);
         }
         let depth = self.depth;
@@ -211,21 +211,20 @@ impl Parser {
         if let TokenKind::Name(word) | TokenKind::TypeName(word) = &self.tokens[first].kind
             && let Some(keyword) = keyword_like(word)
         {
-            let error = Diagnostic::new(self.tokens[first].span, format!("`{word}` burada anlaşılmadı."))
-                .hint(format!("`{keyword}` mi demek istedin?"));
+            let error = Diagnostic::new(self.tokens[first].span, msg!(Code::NotUnderstood, word)).hint(msg!(Code::DidYouMean, keyword));
             return self.fail(error);
         }
         if self.is("=") {
-            let error = Diagnostic::new(self.span(), "`=` burada kullanılamaz.").hint("Karşılaştırma `==` ile yazılır.");
+            let error = Diagnostic::new(self.span(), msg!(Code::BadAssign)).hint(msg!(Code::CompareWithEq));
             return self.fail(error);
         }
         if let TokenKind::Name(name) = &self.tokens[self.at - 1].kind
             && matches!(self.token().kind, TokenKind::Name(_) | TokenKind::Int(_) | TokenKind::Float(_) | TokenKind::Text(_))
         {
-            let error = Diagnostic::new(self.span(), "Satır sonu bekleniyordu.").hint(format!("İşlev parantezle çağrılır: {name}(...)"));
+            let error = Diagnostic::new(self.span(), msg!(Code::NeedNewline)).hint(msg!(Code::CallWithParens, name));
             return self.fail(error);
         }
-        self.unexpected("Satır sonu")
+        self.unexpected(msg!(Code::WantNewline))
     }
 
     /// Yeni bir satırın başındaki deyime ya da bloğun sonuna kadar atlar.
@@ -257,14 +256,14 @@ impl Parser {
         if !self.eat("<") {
             return Ok(Vec::new());
         }
-        self.separated(">", |parser| parser.type_name("Tür adı"))
+        self.separated(">", |parser| parser.type_name(Code::WantTypeName))
     }
 
     fn field(&mut self) -> Parsed<Field> {
-        let name = self.name("Ad")?;
+        let name = self.name(Code::WantName)?;
         if !self.is(":") {
             let error =
-                Diagnostic::new(name.span, format!("`{}` için tür yazılmamış.", name.text)).hint(format!("Örneğin: {}: tam", name.text));
+                Diagnostic::new(name.span, msg!(Code::MissingType, &name.text)).hint(msg!(Code::Example, format!("{}: tam", name.text)));
             return self.fail(error);
         }
         self.expect(":")?;
@@ -274,9 +273,9 @@ impl Parser {
     fn function(&mut self) -> Parsed<Function> {
         let builtin = self.eat_keyword(Keyword::Builtin);
         if !self.eat_keyword(Keyword::Function) {
-            return self.unexpected("`işlev`");
+            return self.unexpected(msg!(Code::WantFunctionKeyword));
         }
-        let name = self.name("İşlev adı")?;
+        let name = self.name(Code::WantFunctionName)?;
         let generics = self.generics()?;
         self.expect("(")?;
         let params = self.separated(")", Self::field)?;
@@ -287,7 +286,7 @@ impl Parser {
 
     fn structure(&mut self) -> Parsed<Struct> {
         self.at += 1;
-        let name = self.type_name("Yapı adı")?;
+        let name = self.type_name(Code::WantStructName)?;
         let generics = self.generics()?;
         self.expect("{")?;
         Ok(Struct { name, generics, fields: self.members(Self::field)? })
@@ -295,11 +294,11 @@ impl Parser {
 
     fn enumeration(&mut self) -> Parsed<Enum> {
         self.at += 1;
-        let name = self.type_name("Çeşit adı")?;
+        let name = self.type_name(Code::WantEnumName)?;
         let generics = self.generics()?;
         self.expect("{")?;
         let variants = self.members(|parser| {
-            let name = parser.type_name("Durum adı")?;
+            let name = parser.type_name(Code::WantVariantName)?;
             let fields = if parser.eat("(") { parser.separated(")", Self::type_expr)? } else { Vec::new() };
             Ok((name, fields))
         })?;
@@ -312,7 +311,7 @@ impl Parser {
         while !self.eat("}") {
             items.push(item(self)?);
             if !self.eat(",") && !self.token().after_newline && !self.is("}") {
-                return self.unexpected("`,` ya da satır sonu");
+                return self.unexpected(msg!(Code::WantCommaOrNewline));
             }
         }
         Ok(items)
@@ -339,7 +338,7 @@ impl Parser {
                     parser.expect("->")?;
                     TypeExprKind::Function(params, Box::new(parser.type_expr()?))
                 }
-                _ => return parser.unexpected("Tür"),
+                _ => return parser.unexpected(msg!(Code::WantType)),
             };
             Ok(TypeExpr { kind, span: start.to(parser.last_span()) })
         })
@@ -348,7 +347,7 @@ impl Parser {
     fn block(&mut self) -> Parsed<Block> {
         let start = self.span();
         if self.is("=") {
-            let error = Diagnostic::new(start, "`{` bekleniyordu, `=` geldi.").hint("Karşılaştırma `==` ile yazılır.");
+            let error = Diagnostic::new(start, msg!(Code::BraceGotAssign)).hint(msg!(Code::CompareWithEq));
             return self.fail(error);
         }
         self.expect("{")?;
@@ -356,7 +355,7 @@ impl Parser {
         let mut stmts = Vec::new();
         while !self.is("}") {
             if self.token().kind == TokenKind::End {
-                self.errors.push(Diagnostic::new(start, "Bu `{` kapanmamış."));
+                self.errors.push(Diagnostic::new(start, msg!(Code::OpenBrace)));
                 return Err(Failed);
             }
             let start = self.at;
@@ -399,12 +398,8 @@ impl Parser {
                 StmtKind::Continue
             }
             TokenKind::Keyword(keyword @ (Keyword::Function | Keyword::Struct | Keyword::Enum)) => {
-                let error = Diagnostic::new(start, format!("`{}` yalnızca dosyanın en üst düzeyinde yazılır.", keyword.text()));
-                let error = if keyword == Keyword::Function {
-                    error.hint("İçeride `sabit f = x -> x * 2` gibi adsız işlev kullan.")
-                } else {
-                    error
-                };
+                let error = Diagnostic::new(start, msg!(Code::TopLevelOnly, keyword.text()));
+                let error = if keyword == Keyword::Function { error.hint(msg!(Code::UseLambda)) } else { error };
                 return self.fail(error);
             }
             _ => {
@@ -432,11 +427,11 @@ impl Parser {
 
     fn declaration(&mut self, mutable: bool) -> Parsed<StmtKind> {
         self.at += 1;
-        let name = self.name("Değişken adı")?;
+        let name = self.name(Code::WantVariableName)?;
         let ty = if self.eat(":") { Some(self.type_expr()?) } else { None };
         if !self.is("=") {
             let error =
-                Diagnostic::new(name.span, format!("`{}` bir değerle başlamalı.", name.text)).hint(format!("Örneğin: {} = 0", name.text));
+                Diagnostic::new(name.span, msg!(Code::NeedsValue, &name.text)).hint(msg!(Code::Example, format!("{} = 0", name.text)));
             return self.fail(error);
         }
         self.at += 1;
@@ -445,9 +440,9 @@ impl Parser {
 
     fn for_loop(&mut self) -> Parsed<StmtKind> {
         self.at += 1;
-        let name = self.name_or_blank("Değişken adı")?;
+        let name = self.name_or_blank(Code::WantVariableName)?;
         if !self.eat_keyword(Keyword::In) {
-            return self.unexpected("`içinde`");
+            return self.unexpected(msg!(Code::WantIn));
         }
         let from = self.expr()?;
         let over = if self.is("..") || self.is("..=") {
@@ -491,12 +486,12 @@ impl Parser {
         let start = self.span();
         let params = if self.eat("(") {
             self.separated(")", |parser| {
-                let name = parser.name_or_blank("Parametre adı")?;
+                let name = parser.name_or_blank(Code::WantParameterName)?;
                 let ty = if parser.eat(":") { Some(parser.type_expr()?) } else { None };
                 Ok((name, ty))
             })?
         } else {
-            vec![(self.name_or_blank("Parametre adı")?, None)]
+            vec![(self.name_or_blank(Code::WantParameterName)?, None)]
         };
         self.expect("->")?;
         let body = if self.is("{") { self.block()? } else { block_of(self.expr()?) };
@@ -540,7 +535,7 @@ impl Parser {
         let mut compared = false;
         while let Some((op, power)) = self.binary_op().filter(|(_, power)| *power >= min) {
             if op.is_comparison() && std::mem::replace(&mut compared, true) {
-                let error = Diagnostic::new(self.span(), "Karşılaştırmalar art arda yazılamaz.").hint("`ve` ile ayır: a < b ve b < c");
+                let error = Diagnostic::new(self.span(), msg!(Code::ChainedCompare)).hint(msg!(Code::SplitWithAnd));
                 return self.fail(error);
             }
             compared &= op.is_comparison();
@@ -580,7 +575,7 @@ impl Parser {
             let start = expr.span;
             // Zincir alt satırda noktayla sürebilir.
             if self.eat(".") {
-                let name = self.name("Alan ya da işlev adı")?;
+                let name = self.name(Code::WantMember)?;
                 let kind = if self.is("(") && self.continues() {
                     self.at += 1;
                     ExprKind::Method { object: Box::new(expr), name, args: self.separated(")", Self::expr)? }
@@ -617,7 +612,7 @@ impl Parser {
                 self.at += 1;
                 match i64::try_from(value) {
                     Ok(value) => ExprKind::Int(value),
-                    Err(_) => return self.fail(Diagnostic::new(span, "Bu sayı `tam` türüne sığmıyor.")),
+                    Err(_) => return self.fail(Diagnostic::new(span, msg!(Code::IntTooBig))),
                 }
             }
             TokenKind::Float(value) => {
@@ -663,7 +658,7 @@ impl Parser {
             }
             TokenKind::Keyword(Keyword::If) => self.if_expr()?,
             TokenKind::Keyword(Keyword::Match) => self.match_expr()?,
-            _ => return self.unexpected("İfade"),
+            _ => return self.unexpected(msg!(Code::WantExpression)),
         };
         Ok(Expr { kind, span: span.to(self.last_span()) })
     }
@@ -672,7 +667,7 @@ impl Parser {
         let labelled = matches!(self.token().kind, TokenKind::Name(_))
             && self.tokens.get(self.at + 1).is_some_and(|token| token.kind == TokenKind::Symbol(":"));
         let label = if labelled {
-            let name = self.name("Alan adı")?;
+            let name = self.name(Code::WantFieldName)?;
             self.at += 1;
             Some(name)
         } else {
@@ -688,7 +683,9 @@ impl Parser {
         };
         let mut inner = Parser { tokens, at: 0, parens: 1, depth: self.depth + 1, errors: Vec::new() };
         let span = inner.span();
-        let parsed = inner.expr().and_then(|expr| if inner.token().kind == TokenKind::End { Ok(expr) } else { inner.unexpected("`}`") });
+        let parsed = inner
+            .expr()
+            .and_then(|expr| if inner.token().kind == TokenKind::End { Ok(expr) } else { inner.unexpected(msg!(Code::WantCloseBrace)) });
         self.errors.append(&mut inner.errors);
         TextPart::Code(parsed.unwrap_or(Expr { kind: ExprKind::Error, span }))
     }
@@ -726,7 +723,7 @@ impl Parser {
             };
             arms.push(Arm { pattern, body });
             if !self.eat(",") && !self.token().after_newline && !self.is("}") {
-                return self.unexpected("Satır sonu");
+                return self.unexpected(msg!(Code::WantNewline));
             }
         }
         self.parens = parens;
@@ -744,7 +741,7 @@ impl Parser {
                     TokenKind::Int(value) => PatternKind::Int((value as i64).wrapping_neg()),
                     _ => {
                         parser.at -= 1;
-                        return parser.unexpected("Sayı");
+                        return parser.unexpected(msg!(Code::WantNumber));
                     }
                 },
                 TokenKind::Int(value) if value <= i64::MAX as u64 => PatternKind::Int(value as i64),
@@ -757,15 +754,15 @@ impl Parser {
                 }
                 TokenKind::Text(parts) => match &parts[..] {
                     [Part::Text(text)] => PatternKind::Text(text.clone()),
-                    _ => return parser.fail(Diagnostic::new(start, "Kalıptaki metnin içinde `{...}` olamaz.")),
+                    _ => return parser.fail(Diagnostic::new(start, msg!(Code::TextPatternBrace))),
                 },
                 TokenKind::Float(_) => {
-                    let error = Diagnostic::new(start, "Kesirli sayı kalıp olamaz.").hint("Karşılaştırmak için `eğer` kullan.");
+                    let error = Diagnostic::new(start, msg!(Code::FloatPattern)).hint(msg!(Code::UseIf));
                     return parser.fail(error);
                 }
                 _ => {
                     parser.at -= usize::from(parser.at > 0 && token != TokenKind::End);
-                    return parser.unexpected("Kalıp");
+                    return parser.unexpected(msg!(Code::WantPattern));
                 }
             };
             Ok(Pattern { kind, span: start.to(parser.last_span()) })

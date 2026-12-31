@@ -8,6 +8,7 @@ mod derive;
 mod function;
 mod types;
 
+use crate::message::{Code, Lang, msg};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -45,19 +46,19 @@ impl Fault {
     }
 
     /// `message`: `Stop` için bellekten okunan ileti.
-    pub fn text(self, a: i64, b: i64, message: &str) -> String {
+    pub fn text(self, a: i64, b: i64, message: &str, lang: Lang) -> String {
         match self {
-            Fault::OutOfBounds if b == 0 => format!("{a}. öğe istendi ama içi boş."),
-            Fault::OutOfBounds => format!("{a}. öğe istendi, geçerli yerler 0 ile {} arası.", b - 1),
-            Fault::DivisionByZero => "Sıfıra bölme.".into(),
-            Fault::Overflow => "Sonuç `tam` türüne sığmadı.".into(),
-            Fault::EmptyList => "Boş listeden öğe çıkarılamaz.".into(),
-            Fault::Stop => message.into(),
-            Fault::FloatToInt => "Bu kesir `tam` türüne çevrilemez.".into(),
-            Fault::NegativeSize => format!("{a} uzunluğunda liste olmaz."),
-            Fault::NotACharacter => format!("{a} bir harf kodu değil."),
-            Fault::BadRange => format!("{a} ile {b} arası kesilemez, baş sıfırdan küçük ya da sondan büyük olamaz."),
-            Fault::RangeTooLong => format!("{a}. yere kadar istendi, uzunluk {b}."),
+            Fault::OutOfBounds if b == 0 => msg!(Code::EmptyIndex, a).text(lang),
+            Fault::OutOfBounds => msg!(Code::OutOfBounds, a, b - 1).text(lang),
+            Fault::DivisionByZero => msg!(Code::DivisionByZero).text(lang),
+            Fault::Overflow => msg!(Code::Overflow).text(lang),
+            Fault::EmptyList => msg!(Code::EmptyList).text(lang),
+            Fault::Stop => crate::message::stopped(message, lang),
+            Fault::FloatToInt => msg!(Code::FloatToInt).text(lang),
+            Fault::NegativeSize => msg!(Code::NegativeSize, a).text(lang),
+            Fault::NotACharacter => msg!(Code::NotACharacter, a).text(lang),
+            Fault::BadRange => msg!(Code::BadRange, a, b).text(lang),
+            Fault::RangeTooLong => msg!(Code::RangeTooLong, a, b).text(lang),
         }
     }
 }

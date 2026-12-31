@@ -1,6 +1,7 @@
 //! Yanlış programların iletileri. Her satır: kaynak, sonra beklenen `satır:sütun ileti`ler.
 
 use hece::diagnostic::position;
+use hece::message::{Code, Lang};
 
 fn errors(source: &str) -> Vec<String> {
     match hece::analyze(source) {
@@ -10,8 +11,8 @@ fn errors(source: &str) -> Vec<String> {
             .map(|error| {
                 assert!(!error.span.in_prelude(), "hata hazır işlevlerde çıktı: {error:?}");
                 let (line, column) = position(source, error.span.start);
-                let hint = error.hint.as_ref().map(|hint| format!(" | {hint}")).unwrap_or_default();
-                format!("{line}:{column} {}{hint}", error.message)
+                let hint = error.hint.as_ref().map(|hint| format!(" | {}", hint.text(Lang::Tr))).unwrap_or_default();
+                format!("{line}:{column} {}{hint}", error.message.text(Lang::Tr))
             })
             .collect(),
     }
@@ -151,4 +152,24 @@ fn bozuk_kaynak_cokertmez() {
         }
         let _ = errors(&piece.into_iter().filter(|c| *c != '_').collect::<String>());
     }
+}
+
+/// Her iletinin iki dili de dolu, aynı değerleri kullanıyor; İngilizcede Türkçe yalnızca kod parçalarında kalıyor.
+#[test]
+fn ceviriler_eksiksiz() {
+    let slots = |text: &str| (0..4).map(|i| text.contains(&format!("{{{i}}}"))).collect::<Vec<_>>();
+    for code in Code::ALL {
+        let (tr, en) = (code.template(Lang::Tr), code.template(Lang::En));
+        assert!(!tr.is_empty() && !en.is_empty(), "{code:?}");
+        assert_eq!(slots(tr), slots(en), "{code:?}");
+        // Ters tırnak içi kod parçası, kaçış listesi ve kullanım metnindeki komut adları sayılmaz.
+        let prose: String = en.split('`').step_by(2).collect();
+        assert!(!prose.contains(|c| "çğışöüÇĞİŞÖÜ".contains(c)), "{code:?}: {prose}");
+    }
+}
+
+#[test]
+fn ingilizce_ileti() {
+    let errors = hece::analyze("sabit x = 1\nx = 2").unwrap_err();
+    assert_eq!(errors[0].message.text(Lang::En), "`x` cannot be changed.");
 }

@@ -7,6 +7,7 @@ export interface Job {
   compiler: WebAssembly.Module;
   wasm: Uint8Array<ArrayBuffer>;
   input: string;
+  lang: 'en' | 'tr';
 }
 
 export type News = { kind: 'output'; text: string } | { kind: 'end'; failure: Failure | null; time: number };
@@ -16,6 +17,7 @@ const send = (news: News): void => self.postMessage(news);
 
 self.onmessage = async ({ data }: MessageEvent<Job>) => {
   const compiler = new Compiler(await WebAssembly.instantiate(data.compiler, {}));
+  compiler.language(data.lang);
   let waiting = '';
   let total = 0;
   let sent = performance.now();

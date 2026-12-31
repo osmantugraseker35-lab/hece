@@ -10,10 +10,11 @@ use crate::ast::{self, BinaryOp, Name, TypeExpr, TypeExprKind};
 use crate::coverage;
 use crate::diagnostic::{Diagnostic, Span, closest};
 use crate::hir::*;
+use crate::message::{Arg, Code, Message, msg};
 
 const TYPE_NAMES: &[&str] = &["tam", "kesir", "mantık", "metin", "hiç"];
 
-const MAYBE_MISSING: &str = "Değer olmayabilir. `seç` ile bak ya da `.yoksa(...)` ile yedek ver.";
+const MAYBE_MISSING: Code = Code::MaybeMissing;
 
 #[derive(Clone, Copy)]
 enum TypeId {
@@ -84,11 +85,11 @@ fn span_error(ty: Type, span: Span) -> Expr {
 }
 
 impl Checker {
-    fn error(&mut self, span: Span, message: impl Into<String>) {
+    fn error(&mut self, span: Span, message: Message) {
         self.errors.push(Diagnostic::new(span, message));
     }
 
-    fn error_hint(&mut self, span: Span, message: impl Into<String>, hint: impl Into<String>) {
+    fn error_hint(&mut self, span: Span, message: Message, hint: Message) {
         self.errors.push(Diagnostic::new(span, message).hint(hint));
     }
 
@@ -113,7 +114,7 @@ impl Checker {
             let mut fields: Vec<(Rc<str>, Type)> = Vec::new();
             for field in &item.fields {
                 if fields.iter().any(|(name, _)| *name == field.name.text) {
-                    self.error(field.name.span, format!("`{}` alanı iki kez yazılmış.", field.name.text));
+                    self.error(field.name.span, msg!(Code::DuplicateField, &field.name.text));
                 }
                 let ty = self.value_type(&field.ty);
                 fields.push((field.name.text.clone(), ty));
@@ -124,13 +125,13 @@ impl Checker {
             self.generics = names(&item.generics);
             for (index, (name, fields)) in item.variants.iter().enumerate() {
                 if self.variants.insert(name.text.clone(), (id, index)).is_some() || self.types_has_struct(&name.text) {
-                    self.error(name.span, format!("`{}` adı zaten kullanılıyor.", name.text));
+                    self.error(name.span, msg!(Code::NameTaken, &name.text));
                 }
                 let fields = fields.iter().map(|field| self.value_type(field)).collect();
                 self.program.enums[id].variants.push((name.text.clone(), fields));
             }
             if item.variants.is_empty() {
-                self.error(item.name.span, "Çeşidin en az bir durumu olmalı.");
+                self.error(item.name.span, msg!(Code::EnumNeedsVariant));
             }
         }
     }
@@ -141,7 +142,7 @@ impl Checker {
 
     fn declare_type(&mut self, name: &Name, id: TypeId) {
         if self.types.insert(name.text.clone(), id).is_some() {
-            self.error(name.span, format!("`{}` adı zaten kullanılıyor.", name.text));
+            self.error(name.span, msg!(Code::NameTaken, &name.text));
         }
     }
 
@@ -165,8 +166,8 @@ impl Checker {
             Some(twin) if self.program.functions[rivals[twin]].span.in_prelude() && user => rivals[twin] = id,
             Some(_) => {
                 rivals.push(id);
-                let hint = "Aynı adlı işlevler ancak ilk parametreleri farklı türdeyse bir arada olabilir.";
-                self.error_hint(function.name.span, format!("`{name}` işlevi zaten var."), hint);
+                let hint = msg!(Code::SameName);
+                self.error_hint(function.name.span, msg!(Code::FunctionExists, &name), hint);
             }
             None => rivals.push(id),
         }
@@ -199,15 +200,15 @@ impl Checker {
                     (None, Some(TypeId::Enum(id))) => (Type::Enum(*id, args.clone()), self.program.enums[*id].generics.len()),
                     (None, None) => {
                         let known = TYPE_NAMES.iter().copied().chain(self.types.keys().map(|name| &**name));
-                        let error = Diagnostic::new(ty.span, format!("`{name}` diye bir tür yok."));
+                        let error = Diagnostic::new(ty.span, msg!(Code::UnknownType, name));
                         self.errors.push(suggest(error, type_alias(name).or_else(|| closest(name, known))));
                         return Type::Error;
                     }
                 };
                 if args.len() != wanted {
                     let message = match wanted {
-                        0 => format!("`{name}` tür parametresi almaz."),
-                        _ => format!("`{name}` {wanted} tür parametresi ister, {} verilmiş.", args.len()),
+                        0 => msg!(Code::NoTypeArgs, name),
+                        _ => msg!(Code::TypeArgCount, name, wanted, args.len()),
                     };
                     self.error(ty.span, message);
                     return Type::Error;
@@ -221,7 +222,7 @@ impl Checker {
     fn value_type(&mut self, ty: &TypeExpr) -> Type {
         let found = self.type_expr(ty);
         if found == Type::Unit {
-            self.error(ty.span, "`hiç` yalnızca bir işlev türünün sonucu olabilir.");
+            self.error(ty.span, msg!(Code::NothingOnlyResult));
             return Type::Error;
         }
         found
@@ -319,15 +320,15 @@ impl Checker {
             return;
         }
         let (a, b) = (self.shallow(wanted), self.shallow(found));
-        let error = Diagnostic::new(span, format!("`{}` bekleniyordu, `{}` geldi.", self.show(wanted), self.show(found)));
+        let error = Diagnostic::new(span, msg!(Code::TypeMismatch, self.show(wanted), self.show(found)));
         let error = match (&a, &b) {
-            (Type::Float, Type::Int) => error.hint("Kesire çevirmek için `kesir(...)` kullan."),
-            (Type::Int, Type::Float) => error.hint("Tam sayıya çevirmek için `tam(...)` kullan, ondalık kısım atılır."),
-            (Type::Text, _) if b != Type::Unit => error.hint("Metne çevirmek için `metin(...)` ya da \"{...}\" kullan."),
+            (Type::Float, Type::Int) => error.hint(msg!(Code::ToFloat)),
+            (Type::Int, Type::Float) => error.hint(msg!(Code::ToInt)),
+            (Type::Text, _) if b != Type::Unit => error.hint(msg!(Code::ToText)),
             (_, Type::Enum(id, args)) if &*self.program.enums[*id].name == "Seçenek" && self.unify(&args[0], wanted) => {
-                error.hint(MAYBE_MISSING)
+                error.hint(msg!(MAYBE_MISSING))
             }
-            (_, Type::Unit) => error.hint("Değer vermesi gereken bloğun son satırı bir ifade olmalı, `eğer` ise `değilse` ile bitmeli."),
+            (_, Type::Unit) => error.hint(msg!(Code::BlockNeedsValue)),
             _ => error,
         };
         self.errors.push(error);
@@ -351,7 +352,7 @@ impl Checker {
         self.begin(signature.generics.clone(), result.clone());
         for (param, ty) in function.params.iter().zip(params) {
             if self.scopes[0].contains_key(&param.name.text) {
-                self.error(param.name.span, format!("`{}` parametresi iki kez yazılmış.", param.name.text));
+                self.error(param.name.span, msg!(Code::DuplicateParameter, &param.name.text));
             }
             self.declare(&param.name, ty, false);
         }
@@ -385,8 +386,8 @@ impl Checker {
             if let Type::Var(_) = self.shallow(result) {
                 self.unify(result, &Type::Unit);
             } else {
-                let message = format!("İşlev `{}` döndürmeli ama sonuna gelince değer yok.", self.show(result));
-                self.error_hint(name, message, "Son satıra değeri yaz ya da `dön` kullan.");
+                let message = msg!(Code::MissingReturn, self.show(result));
+                self.error_hint(name, message, msg!(Code::WriteReturn));
             }
         } else {
             let span = block.stmts.last().map_or(block.span, |stmt| stmt.span);
@@ -420,7 +421,7 @@ impl Checker {
         let mut checked = Block { stmts: Vec::new(), value: None, ty: Type::Unit };
         for (i, stmt) in block.stmts.iter().enumerate() {
             if checked.ty == Type::Never {
-                self.error(stmt.span, "Buraya hiç gelinmez, önceki satır bloktan çıkıyor.");
+                self.error(stmt.span, msg!(Code::Unreachable));
                 break;
             }
             match (&stmt.kind, mode) {
@@ -454,17 +455,13 @@ impl Checker {
                         declared
                     }
                     None if matches!(self.shallow(&value.ty), Type::Unit | Type::Never) => {
-                        self.error(value.span, "Bu ifadenin değeri yok, değişkene konamaz.");
+                        self.error(value.span, msg!(Code::NoValueForVariable));
                         Type::Error
                     }
                     None => value.ty.clone(),
                 };
                 if self.scopes.last().unwrap().contains_key(&name.text) {
-                    self.error_hint(
-                        name.span,
-                        format!("`{}` bu blokta zaten tanımlı.", name.text),
-                        "Yeni değer vermek için başına bir şey yazmadan `=` kullan.",
-                    );
+                    self.error_hint(name.span, msg!(Code::AlreadyDefined, &name.text), msg!(Code::AssignPlain));
                 }
                 Stmt::Let(self.declare(name, ty, *mutable), value)
             }
@@ -483,14 +480,14 @@ impl Checker {
                 let value = value.as_ref().map(|value| {
                     let checked = self.expr(value, Some(&result));
                     if self.shallow(&result) == Type::Unit && self.shallow(&checked.ty) != Type::Unit {
-                        self.error_hint(value.span, "Bu işlev değer döndürmüyor.", "Döndürecekse parantezden sonra `-> tür` yaz.");
+                        self.error_hint(value.span, msg!(Code::ReturnsNothing), msg!(Code::WriteArrow));
                     } else {
                         self.expect(value.span, &checked.ty, &result);
                     }
                     checked
                 });
                 if value.is_none() && !self.unify(&result, &Type::Unit) {
-                    let message = format!("`dön` bir değer ister, işlev `{}` döndürüyor.", self.show(&result));
+                    let message = msg!(Code::ReturnNeedsValue, self.show(&result));
                     self.error(stmt.span, message);
                 }
                 return (Stmt::Return(value), true);
@@ -501,15 +498,15 @@ impl Checker {
                     Some(broken) => *broken |= is_break,
                     None => {
                         let word = if is_break { "kır" } else { "atla" };
-                        self.error(stmt.span, format!("`{word}` yalnızca döngü içinde kullanılır."));
+                        self.error(stmt.span, msg!(Code::OnlyInLoop, word));
                     }
                 }
                 return (if is_break { Stmt::Break } else { Stmt::Continue }, true);
             }
             ast::StmtKind::Expr(expr) => {
                 if let ast::ExprKind::Binary(op, ..) = &expr.kind {
-                    let error = Diagnostic::new(expr.span, "Bu ifadenin sonucu kullanılmıyor.");
-                    self.errors.push(if *op == BinaryOp::Equal { error.hint("Değer vermek için tek `=` yaz.") } else { error });
+                    let error = Diagnostic::new(expr.span, msg!(Code::UnusedResult));
+                    self.errors.push(if *op == BinaryOp::Equal { error.hint(msg!(Code::SingleAssign)) } else { error });
                 }
                 let checked = match &expr.kind {
                     ast::ExprKind::If { condition, then, otherwise } => {
@@ -541,12 +538,8 @@ impl Checker {
                     Type::Text => Type::Text,
                     Type::Error => Type::Error,
                     other => {
-                        let message = format!("`{}` üzerinde dolaşılamaz.", self.show(&other));
-                        let hint = if other == Type::Int {
-                            "Sayılar için aralık yaz: her i içinde 0..n"
-                        } else {
-                            "Liste, metin ya da aralık olmalı."
-                        };
+                        let message = msg!(Code::NotIterable, self.show(&other));
+                        let hint = if other == Type::Int { msg!(Code::UseRange) } else { msg!(Code::MustBeIterable) };
                         self.error_hint(value.span, message, hint);
                         Type::Error
                     }
@@ -569,8 +562,8 @@ impl Checker {
     fn assign(&mut self, target: &ast::Expr, op: Option<BinaryOp>, value: &ast::Expr, span: Span) -> Stmt {
         let place = match &target.kind {
             ast::ExprKind::Name(name) if self.lookup(name).is_none() => {
-                let error = Diagnostic::new(target.span, format!("`{name}` tanımlı değil."));
-                self.errors.push(error.hint(format!("Yeni değişken böyle başlar: değişken {name} = ...")));
+                let error = Diagnostic::new(target.span, msg!(Code::Undefined, name));
+                self.errors.push(error.hint(msg!(Code::NewVariable, name)));
                 span_error(Type::Error, target.span)
             }
             _ => self.expr(target, None),
@@ -586,21 +579,21 @@ impl Checker {
             ExprKind::Local(local) => {
                 if !self.locals[local].mutable {
                     let name = self.locals[local].name.clone();
-                    let error = Diagnostic::new(target.span, format!("`{name}` değiştirilemez."));
-                    self.errors.push(error.hint(format!("Değişecekse `değişken {name}` diye tanımla.")));
+                    let error = Diagnostic::new(target.span, msg!(Code::Immutable, &name));
+                    self.errors.push(error.hint(msg!(Code::MakeMutable, name)));
                 }
                 Stmt::Assign { local, op, value, span }
             }
             ExprKind::Field { object, field } => Stmt::SetField { object: *object, field, op, value, span },
             ExprKind::Index { object, index } => {
                 if self.shallow(&object.ty) == Type::Text {
-                    self.error_hint(target.span, "Metnin harfleri değiştirilemez.", "Yeni bir metin oluştur.");
+                    self.error_hint(target.span, msg!(Code::TextImmutable), msg!(Code::MakeNewText));
                 }
                 Stmt::SetIndex { list: *object, index: *index, op, value, span }
             }
             ExprKind::Error => Stmt::Expr(value),
             _ => {
-                self.error(target.span, "Buna değer verilemez.");
+                self.error(target.span, msg!(Code::NotAssignable));
                 Stmt::Expr(value)
             }
         }
@@ -642,7 +635,7 @@ impl Checker {
                 let value = self.expr(value, expected);
                 let ty = self.shallow(&value.ty);
                 if !matches!(ty, Type::Int | Type::Float | Type::Error) {
-                    let message = format!("`{}` türünün eksisi olmaz.", self.show(&ty));
+                    let message = msg!(Code::NoNegation, self.show(&ty));
                     self.error(span, message);
                 }
                 (ExprKind::Negate(Box::new(value)), ty)
@@ -678,9 +671,9 @@ impl Checker {
                     Type::Text => Type::Text,
                     Type::Error => Type::Error,
                     other => {
-                        let error = Diagnostic::new(object.span, format!("`{}` türünde `[...]` kullanılamaz.", self.show(&other)));
+                        let error = Diagnostic::new(object.span, msg!(Code::NoIndex, self.show(&other)));
                         let is_map = matches!(&other, Type::Struct(id, _) if self.program.map == Some(*id));
-                        self.errors.push(if is_map { error.hint("Sözlükten okumak için `.al(anahtar)` kullan.") } else { error });
+                        self.errors.push(if is_map { error.hint(msg!(Code::UseMapGet)) } else { error });
                         Type::Error
                     }
                 };
@@ -729,11 +722,7 @@ impl Checker {
             _ => None,
         };
         let Some(function) = self.choose(&candidates, first.as_ref()) else {
-            self.error_hint(
-                span,
-                format!("Birden çok `{name}` var, hangisi olduğu belli değil."),
-                format!("Adsız işlev yaz: x -> {name}(x)"),
-            );
+            self.error_hint(span, msg!(Code::Ambiguous, name), msg!(Code::WrapInLambda, name));
             return span_error(Type::Error, span);
         };
         let types: Vec<Type> = self.program.functions[function].generics.clone().iter().map(|_| self.fresh()).collect();
@@ -744,9 +733,9 @@ impl Checker {
     }
 
     fn unknown_name(&mut self, name: &Rc<str>, span: Span) {
-        let error = Diagnostic::new(span, format!("`{name}` tanımlı değil."));
+        let error = Diagnostic::new(span, msg!(Code::Undefined, name));
         if self.top_names.contains(name) {
-            self.errors.push(error.hint("Dosyanın üstündeki değişkenler işlevlerin içinden görünmez, parametre olarak ver."));
+            self.errors.push(error.hint(msg!(Code::PassAsParameter)));
             return;
         }
         let locals = self.scopes.iter().flat_map(|scope| scope.keys());
@@ -797,12 +786,12 @@ impl Checker {
                 (params, result)
             }
             other => {
-                let message = format!("`{}` çağrılamaz, işlev değil.", self.show(&other));
+                let message = msg!(Code::NotCallable, self.show(&other));
                 self.error(callee.span, message);
                 return span_error(Type::Error, span);
             }
         };
-        self.count(span, "İşlev", params.len(), args.len());
+        self.count(span, msg!(Code::TheFunction), params.len(), args.len());
         let args = args.iter().zip(params.iter()).map(|(arg, param)| self.argument(arg, param)).collect();
         Expr { kind: ExprKind::CallValue { callee: Box::new(callee), args }, ty: result, span }
     }
@@ -813,9 +802,9 @@ impl Checker {
         value
     }
 
-    fn count(&mut self, span: Span, what: &str, wanted: usize, given: usize) {
+    fn count(&mut self, span: Span, what: impl Into<Arg>, wanted: usize, given: usize) {
         if wanted != given {
-            self.error(span, format!("{what} {wanted} değer ister, {given} verilmiş."));
+            self.error(span, msg!(Code::ArgCount, what.into(), wanted, given));
         }
     }
 
@@ -846,9 +835,9 @@ impl Checker {
         }
         let Some(function) = self.choose(&candidates, first_type.as_ref()) else {
             let message = match &first_type {
-                Some(Type::Var(_)) => format!("`{}` için ilk değerin türü belli değil.", name.text),
-                Some(ty) => format!("`{}`, `{}` türüyle çalışmaz.", name.text, self.show(ty)),
-                None => format!("`{}` en az bir değer ister.", name.text),
+                Some(Type::Var(_)) => msg!(Code::UnknownFirstType, &name.text),
+                Some(ty) => msg!(Code::WrongFirstType, &name.text, self.show(ty)),
+                None => msg!(Code::NeedsOneValue, &name.text),
             };
             let mut heads: Vec<String> = Vec::new();
             for id in &candidates {
@@ -856,7 +845,7 @@ impl Checker {
                 heads.extend(self.program.functions[*id].params.first().map(|param| format!("`{}`", self.show(param))));
                 self.generics = generics;
             }
-            self.error_hint(name.span, message, format!("Çalıştığı türler: {}", heads.join(", ")));
+            self.error_hint(name.span, message, msg!(Code::WorksWith, heads.join(", ")));
             return span_error(Type::Error, span);
         };
         let types: Vec<Type> = self.program.functions[function].generics.clone().iter().map(|_| self.fresh()).collect();
@@ -869,7 +858,7 @@ impl Checker {
                 self.expect(span, &ty, param);
             }
         }
-        self.count(span, &format!("`{}`", name.text), params.len(), checked.len() + rest.len());
+        self.count(span, format!("`{}`", name.text), params.len(), checked.len() + rest.len());
         let done = checked.len();
         for (arg, param) in rest.zip(params.iter().skip(done)) {
             let value = self.argument(arg, param);
@@ -888,16 +877,17 @@ impl Checker {
         let ty = self.shallow(ty);
         let error = match &ty {
             Type::Error => return,
-            Type::Var(_) => Diagnostic::new(object, "Bu değerin türü burada belli değil.").hint("Parametrenin türünü yaz: (x: tam) -> ..."),
+            Type::Var(_) => Diagnostic::new(object, msg!(Code::UnknownHere)).hint(msg!(Code::WriteParameterType)),
             Type::Struct(id, _) => {
-                let error = Diagnostic::new(name.span, format!("`{}` içinde `{}` yok.", self.show(&ty), name.text));
+                let error = Diagnostic::new(name.span, msg!(Code::NoMember, self.show(&ty), &name.text));
                 let fields = self.program.structs[*id].fields.iter().map(|(field, _)| &**field);
                 suggest(error, closest(&name.text, fields.chain(self.functions.keys().map(|name| &**name))))
             }
-            _ if self.functions.contains_key(&name.text) => Diagnostic::new(name.span, format!("`{}` bir işlev.", name.text))
-                .hint(format!("Çağırmak için parantez koy: .{}()", name.text)),
+            _ if self.functions.contains_key(&name.text) => {
+                Diagnostic::new(name.span, msg!(Code::IsAFunction, &name.text)).hint(msg!(Code::AddParens, &name.text))
+            }
             _ => {
-                let error = Diagnostic::new(name.span, format!("`{}` türünde `{}` yok.", self.show(&ty), name.text));
+                let error = Diagnostic::new(name.span, msg!(Code::TypeHasNo, self.show(&ty), &name.text));
                 suggest(error, closest(&name.text, self.functions.keys().map(|name| &**name)))
             }
         };
@@ -913,23 +903,23 @@ impl Checker {
             let fields: Vec<Type> = self.program.enums[id].variants[variant].1.iter().map(|field| field.substitute(&types)).collect();
             if fields.len() != args.len() || (parens && fields.is_empty()) {
                 let message = match fields.len() {
-                    0 => format!("`{}` değer almaz, parantezsiz yazılır.", name.text),
-                    wanted => format!("`{}` {wanted} değer ister, {} verilmiş.", name.text, args.len()),
+                    0 => msg!(Code::VariantNoValues, &name.text),
+                    wanted => msg!(Code::VariantValueCount, &name.text, wanted, args.len()),
                 };
                 self.error(span, message);
             }
             if let Some(label) = args.iter().find_map(|(label, _)| label.as_ref()) {
-                self.error(label.span, "Çeşit durumlarının değerleri adsız yazılır.");
+                self.error(label.span, msg!(Code::VariantUnnamed));
             }
             let args = args.iter().zip(&fields).map(|((_, value), field)| self.argument(value, field)).collect();
             return Expr { kind: ExprKind::Variant { variant, args }, ty: Type::Enum(id, types), span };
         }
         let Some(TypeId::Struct(id)) = self.types.get(&name.text).copied() else {
-            let error = Diagnostic::new(name.span, format!("`{}` diye bir yapı ya da durum yok.", name.text));
+            let error = Diagnostic::new(name.span, msg!(Code::UnknownStruct, &name.text));
             let error = match self.types.get(&name.text) {
                 Some(TypeId::Enum(id)) => {
                     let variants: Vec<String> = self.program.enums[*id].variants.iter().map(|(name, _)| format!("`{name}`")).collect();
-                    error.hint(format!("`{}` bir çeşit, durumlarından birini yaz: {}", name.text, variants.join(", ")))
+                    error.hint(msg!(Code::WriteVariant, &name.text, variants.join(", ")))
                 }
                 _ => {
                     let structs = self.program.structs.iter().map(|item| &*item.name);
@@ -952,17 +942,17 @@ impl Checker {
         for (label, value) in args {
             let Some(label) = label else {
                 let form: Vec<String> = fields.iter().map(|(name, _)| format!("{name}: ...")).collect();
-                self.error_hint(value.span, "Yapının alanları adıyla yazılır.", format!("{}({})", name.text, form.join(", ")));
+                self.error_hint(value.span, msg!(Code::NamedFields), msg!(Code::Form, format!("{}({})", name.text, form.join(", "))));
                 return span_error(Type::Struct(id, types), span);
             };
             let Some(index) = fields.iter().position(|(name, _)| *name == label.text) else {
-                let error = Diagnostic::new(label.span, format!("`{}` içinde `{}` yok.", name.text, label.text));
+                let error = Diagnostic::new(label.span, msg!(Code::NoMember, &name.text, &label.text));
                 self.errors.push(suggest(error, closest(&label.text, fields.iter().map(|(name, _)| &**name))));
                 self.expr(value, None);
                 continue;
             };
             if values.iter().any(|(given, _)| *given == index) {
-                self.error(label.span, format!("`{}` iki kez verilmiş.", label.text));
+                self.error(label.span, msg!(Code::GivenTwice, &label.text));
                 continue;
             }
             let value = self.argument(value, &fields[index].1);
@@ -971,7 +961,7 @@ impl Checker {
         let missing: Vec<String> =
             (0..fields.len()).filter(|i| values.iter().all(|(given, _)| given != i)).map(|i| format!("`{}`", fields[i].0)).collect();
         if !missing.is_empty() && values.len() == args.len() {
-            self.error(span, format!("`{}` için eksik alan: {}", name.text, missing.join(", ")));
+            self.error(span, msg!(Code::MissingFields, &name.text, missing.join(", ")));
         }
         Expr { kind: ExprKind::Struct(values), ty: Type::Struct(id, types), span }
     }
@@ -990,7 +980,7 @@ impl Checker {
         }
         let ty = if op.is_comparison() {
             if !self.unify(&a.ty, &b.ty) {
-                let message = format!("`{}` ile `{}` karşılaştırılamaz.", self.show(&a.ty), self.show(&b.ty));
+                let message = msg!(Code::NotComparable, self.show(&a.ty), self.show(&b.ty));
                 self.error(span, message);
             } else if !matches!(op, BinaryOp::Equal | BinaryOp::NotEqual) {
                 let ty = self.shallow(&a.ty);
@@ -1009,22 +999,23 @@ impl Checker {
         Expr { kind: ExprKind::Binary(op, Box::new(a), Box::new(b)), ty, span }
     }
 
-    fn no_operator(&self, op: BinaryOp, ty: &Type) -> String {
+    fn no_operator(&self, op: BinaryOp, ty: &Type) -> Message {
         match ty {
-            Type::Var(_) => "Bu değerin türü burada belli değil, parametrenin türünü yaz: (x: tam) -> ...".into(),
-            _ => format!("`{}` türünde `{}` kullanılamaz.", self.show(ty), op.symbol()),
+            Type::Var(_) => msg!(Code::UnknownOperand),
+            _ => msg!(Code::NoOperator, self.show(ty), op.symbol()),
         }
     }
 
     fn arithmetic(&mut self, op: BinaryOp, a: &Type, b: &Type, span: Span) -> Type {
         let (left, right) = (self.shallow(a), self.shallow(b));
         if !self.unify(a, b) {
-            let error =
-                Diagnostic::new(span, format!("`{}` ile `{}` arasında `{}` kullanılamaz.", self.show(a), self.show(b), op.symbol()));
+            let error = Diagnostic::new(span, msg!(Code::NoOperatorBetween, self.show(a), self.show(b), op.symbol()));
             self.errors.push(match (left, right) {
-                (Type::Int, Type::Float) | (Type::Float, Type::Int) => error.hint("Tam sayıyı `kesir(...)` ile çevir."),
-                (Type::Text, _) | (_, Type::Text) if op == BinaryOp::Add => error.hint("Metnin içine değer koymak için \"{...}\" yaz."),
-                (Type::Enum(id, _), _) | (_, Type::Enum(id, _)) if &*self.program.enums[id].name == "Seçenek" => error.hint(MAYBE_MISSING),
+                (Type::Int, Type::Float) | (Type::Float, Type::Int) => error.hint(msg!(Code::ConvertInt)),
+                (Type::Text, _) | (_, Type::Text) if op == BinaryOp::Add => error.hint(msg!(Code::Interpolate)),
+                (Type::Enum(id, _), _) | (_, Type::Enum(id, _)) if &*self.program.enums[id].name == "Seçenek" => {
+                    error.hint(msg!(MAYBE_MISSING))
+                }
                 _ => error,
             });
             return Type::Error;
@@ -1032,7 +1023,7 @@ impl Checker {
         let ty = self.shallow(a);
         match ty {
             Type::Float if op == BinaryOp::Rem => {
-                self.error_hint(span, "Kesirli sayılarda `%` yok.", "Kalan: x - taban(x / y) * y");
+                self.error_hint(span, msg!(Code::NoFloatModulo), msg!(Code::FloatModulo));
                 ty
             }
             Type::Int | Type::Float | Type::Error => ty,
@@ -1084,7 +1075,7 @@ impl Checker {
             checked.push(Arm { pattern, span: arm.pattern.span, body });
         }
         if arms.is_empty() {
-            self.error(span, "`seç` en az bir kol ister.");
+            self.error(span, msg!(Code::NeedsArm));
         }
         Expr { kind: ExprKind::Match { value, arms: checked }, ty, span }
     }
@@ -1094,7 +1085,7 @@ impl Checker {
             ast::PatternKind::Any => return Pattern::Any,
             ast::PatternKind::Bind(name) => {
                 if self.scopes.last().unwrap().contains_key(name) {
-                    self.error(pattern.span, format!("`{name}` bu kalıpta iki kez geçiyor."));
+                    self.error(pattern.span, msg!(Code::TwiceInPattern, name));
                 }
                 return Pattern::Bind(self.declare(&Name { text: name.clone(), span: pattern.span }, ty.clone(), false));
             }
@@ -1103,7 +1094,7 @@ impl Checker {
             ast::PatternKind::Text(value) => (Type::Text, Pattern::Text(value.as_str().into())),
             ast::PatternKind::Variant(name, inner) => {
                 let Some((id, index)) = self.variants.get(name).copied() else {
-                    let error = Diagnostic::new(pattern.span, format!("`{name}` diye bir durum yok."));
+                    let error = Diagnostic::new(pattern.span, msg!(Code::UnknownVariant, name));
                     self.errors.push(suggest(error, closest(name, self.variants.keys().map(|name| &**name))));
                     for inner in inner {
                         self.pattern(inner, &Type::Error);
@@ -1114,7 +1105,7 @@ impl Checker {
                 let fields: Vec<Type> = self.program.enums[id].variants[index].1.iter().map(|field| field.substitute(&types)).collect();
                 self.expect(pattern.span, &Type::Enum(id, types), ty);
                 if fields.len() != inner.len() {
-                    self.error(pattern.span, format!("`{name}` {} değer taşır, kalıpta {} var.", fields.len(), inner.len()));
+                    self.error(pattern.span, msg!(Code::PatternCount, name, fields.len(), inner.len()));
                 }
                 let mut inner: Vec<Pattern> = inner.iter().zip(&fields).map(|(inner, field)| self.pattern(inner, field)).collect();
                 inner.resize(fields.len(), Pattern::Any);
@@ -1141,7 +1132,7 @@ impl Checker {
                 (None, None) => self.fresh(),
             };
             if &*name.text != "_" && self.scopes.last().unwrap().contains_key(&name.text) {
-                self.error(name.span, format!("`{}` parametresi iki kez yazılmış.", name.text));
+                self.error(name.span, msg!(Code::DuplicateParameter, &name.text));
             }
             types.push(ty.clone());
             ids.push(self.declare(name, ty, false));
@@ -1170,17 +1161,17 @@ impl Checker {
         if let Some(problem) = unfinished(&resolved) {
             match problem {
                 Unfinished::Var(index) => {
-                    let error = Diagnostic::new(span, "Türü belirlenemedi.");
+                    let error = Diagnostic::new(span, msg!(Code::UnknownTypeHere));
                     let hint = match resolved {
-                        Type::List(_) => "Boş listenin türünü yaz: değişken liste: [tam] = []",
-                        _ => "Türünü yaz: sabit ad: tür = ...",
+                        Type::List(_) => msg!(Code::EmptyListType),
+                        _ => msg!(Code::WriteType),
                     };
                     if !self.broken {
                         self.errors.push(error.hint(hint));
                     }
                     self.vars[index as usize] = Some(Type::Error);
                 }
-                Unfinished::Unit => self.error(span, "Bu ifadenin değeri yok, burada kullanılamaz."),
+                Unfinished::Unit => self.error(span, msg!(Code::NoValueHere)),
             }
             return Type::Error;
         }
@@ -1272,16 +1263,12 @@ impl Checker {
         let mut errors = Vec::new();
         for (i, arm) in arms.iter().enumerate() {
             if !coverage::reachable(&self.program, ty, &patterns[..i], &arm.pattern) {
-                errors.push(Diagnostic::new(arm.span, "Bu kola hiç gelinmez, öncekiler hepsini karşılıyor."));
+                errors.push(Diagnostic::new(arm.span, msg!(Code::DeadArm)));
             }
         }
         if let Some(example) = coverage::missing(&self.program, ty, &patterns).filter(|_| !arms.is_empty()) {
-            let hint = if example == "_" {
-                "Kalanlar için `_ -> ...` ekle.".into()
-            } else {
-                format!("`{example} -> ...` ya da `_ -> ...` ekle.")
-            };
-            errors.push(Diagnostic::new(span, format!("Karşılanmayan durum var: `{example}`")).hint(hint));
+            let hint = if example == "_" { msg!(Code::AddWildcard) } else { msg!(Code::AddArm, &example) };
+            errors.push(Diagnostic::new(span, msg!(Code::Uncovered, example)).hint(hint));
         }
         self.errors.append(&mut errors);
     }
@@ -1348,7 +1335,7 @@ fn names(names: &[Name]) -> Vec<Rc<str>> {
 
 fn suggest(error: Diagnostic, name: Option<&str>) -> Diagnostic {
     match name {
-        Some(name) => error.hint(format!("`{name}` mi demek istedin?")),
+        Some(name) => error.hint(msg!(Code::DidYouMean, name)),
         None => error,
     }
 }

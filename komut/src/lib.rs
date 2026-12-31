@@ -4,6 +4,7 @@ use std::io::{BufRead, Write};
 use std::time::{Instant, SystemTime};
 
 use hece::emit::Fault;
+use hece::message::{Code, Lang};
 use hece::number;
 use wasmtime::{Caller, Collector, Config, Engine, Extern, Linker, Module, Store, Trap};
 
@@ -24,6 +25,7 @@ struct Host {
     failure: Option<Failure>,
     random: u64,
     started: Instant,
+    lang: Lang,
 }
 
 type Call<'a> = Caller<'a, Host>;
@@ -70,7 +72,8 @@ fn link(engine: &Engine) -> wasmtime::Result<Linker<Host>> {
     linker.func_wrap("hece", "hata", |mut caller: Call, code: i32, position: i32, a: i64, b: i64| -> wasmtime::Result<()> {
         let fault = Fault::from_code(code).expect("derleyici yalnızca bilinen hataları üretir");
         let message = if fault == Fault::Stop { read_text(&mut caller, a as i32) } else { String::new() };
-        caller.data_mut().failure = Some(Failure { message: fault.text(a, b, &message), position: Some(position as u32) });
+        caller.data_mut().failure =
+            Some(Failure { message: fault.text(a, b, &message, caller.data().lang), position: Some(position as u32) });
         Err(wasmtime::Error::msg("hata"))
     })?;
     linker.func_wrap("hece", "kesir_metni", |mut caller: Call, x: f64| write_text(&mut caller, &number::show(x)))?;
@@ -95,6 +98,8 @@ fn link(engine: &Engine) -> wasmtime::Result<Linker<Host>> {
 pub struct Runner {
     engine: Engine,
     linker: Linker<Host>,
+    /// Çalışma hatalarının dili.
+    pub lang: Lang,
 }
 
 impl Default for Runner {
@@ -108,7 +113,7 @@ impl Default for Runner {
             .max_wasm_stack(WASM_STACK);
         let engine = Engine::new(&config).expect("sabit ayarlar geçerli");
         let linker = link(&engine).expect("adlar farklı");
-        Runner { engine, linker }
+        Runner { engine, linker, lang: Lang::Tr }
     }
 }
 
@@ -122,7 +127,7 @@ impl Runner {
         seed: Option<u64>,
     ) -> Result<(), Failure> {
         let random = seed.unwrap_or_else(|| SystemTime::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_nanos() as u64));
-        let mut store = Store::new(&self.engine, Host { input, output, failure: None, random, started: Instant::now() });
+        let mut store = Store::new(&self.engine, Host { input, output, failure: None, random, started: Instant::now(), lang: self.lang });
         let result = Module::new(&self.engine, wasm)
             .and_then(|module| self.linker.instantiate(&mut store, &module))
             .and_then(|instance| instance.get_typed_func::<(), ()>(&mut store, "basla"))
@@ -130,17 +135,17 @@ impl Runner {
         let host = store.data_mut();
         let flushed = host.output.flush();
         let Err(error) = result else {
-            return flushed.map_err(|error| Failure { message: format!("Çıktı yazılamadı: {error}"), position: None });
+            return flushed.map_err(|error| Failure { message: Code::OutputFailed.with(&[&error.to_string()], self.lang), position: None });
         };
         if let Some(failure) = host.failure.take() {
             return Err(failure);
         }
         let message = match error.downcast_ref::<Trap>() {
-            Some(Trap::StackOverflow) => "Özyineleme çok derin, işlev kendini durmadan çağırıyor olabilir.".into(),
-            Some(Trap::AllocationTooLarge) => "Bellek yetmedi.".into(),
-            _ if error.is::<wasmtime::GcHeapOutOfMemory<()>>() => "Bellek yetmedi.".into(),
-            _ if error.is::<std::io::Error>() => format!("Girdi ya da çıktı hatası: {error}"),
-            _ => format!("Derleyici hatası, bildirirsen sevinirim: {error:#}"),
+            Some(Trap::StackOverflow) => Code::TooDeep.with(&[], self.lang),
+            Some(Trap::AllocationTooLarge) => Code::OutOfMemory.with(&[], self.lang),
+            _ if error.is::<wasmtime::GcHeapOutOfMemory<()>>() => Code::OutOfMemory.with(&[], self.lang),
+            _ if error.is::<std::io::Error>() => Code::IoFailed.with(&[&error.to_string()], self.lang),
+            _ => Code::CompilerBug.with(&[&format!("{error:#}")], self.lang),
         };
         Err(Failure { message, position: None })
     }

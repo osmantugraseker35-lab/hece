@@ -90,7 +90,7 @@ impl Value {
 
 impl Interpreter<'_> {
     fn fail<T>(&self, fault: Fault, a: i64, b: i64, position: u32) -> Eval<T> {
-        Err(Exit::Failed(Failure { message: fault.text(a, b, ""), position: Some(position) }))
+        Err(Exit::Failed(Failure { message: fault.text(a, b, "", hece::message::Lang::Tr), position: Some(position) }))
     }
 
     fn at(&self, span: Span) -> u32 {

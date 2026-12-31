@@ -4,6 +4,14 @@ import { lang, translate } from './dil.ts';
 export { lang };
 
 const en = {
+  syllablesAbout: 'Splits Turkish words into syllables, following the vowel rule.',
+  tourAbout: 'Shows the main features of the language in one short program.',
+  shapesAbout: 'Computes areas of shapes using variants and exhaustive matching.',
+  wordCountAbout: 'Counts how often each word appears in the input.',
+  calculatorAbout: 'Reads arithmetic expressions from the input and evaluates them.',
+  queensAbout: 'Places N queens on a board so that none attack each other.',
+  lifeAbout: 'Runs a few generations of Conway’s Game of Life.',
+  mandelbrotAbout: 'Draws the Mandelbrot set with characters.',
   save: 'Save',
   saved: 'Saved',
   nameLabel: 'Name ',
@@ -70,6 +78,14 @@ const en = {
 };
 
 const tr: typeof en = {
+  syllablesAbout: 'Türkçe sözcükleri ünlü kuralıyla hecelerine ayırır.',
+  tourAbout: 'Dilin ana özelliklerini tek kısa programda gösterir.',
+  shapesAbout: 'Çeşit ve seç ile şekillerin alanını hesaplar.',
+  wordCountAbout: 'Girdideki her sözcüğün kaç kez geçtiğini sayar.',
+  calculatorAbout: 'Girdideki aritmetik ifadeleri okuyup hesaplar.',
+  queensAbout: 'N veziri birbirini tehdit etmeyecek biçimde tahtaya yerleştirir.',
+  lifeAbout: 'Conway’in Yaşam Oyunu’nu birkaç kuşak oynatır.',
+  mandelbrotAbout: 'Mandelbrot kümesini karakterlerle çizer.',
   save: 'Kaydet',
   saved: 'Kaydedildi',
   nameLabel: 'Adı ',

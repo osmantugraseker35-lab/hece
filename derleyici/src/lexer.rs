@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use crate::diagnostic::{Diagnostic, PRELUDE_START, Span};
+use crate::message::{Code, Message, msg};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TokenKind {
@@ -111,7 +112,7 @@ impl Lexer<'_> {
         Span { start: self.base + start as u32, end: self.base + self.at as u32 }
     }
 
-    fn error(&mut self, start: usize, message: impl Into<String>) {
+    fn error(&mut self, start: usize, message: Message) {
         self.errors.push(Diagnostic::new(self.span(start), message));
     }
 
@@ -148,7 +149,7 @@ impl Lexer<'_> {
                         self.at += symbol.len();
                         if *symbol == "_" && self.peek().is_some_and(|c| c.is_alphanumeric() || c == '_') {
                             self.eat_while(|c| c.is_alphanumeric() || c == '_');
-                            self.error(start, "Ad `_` ile başlayamaz.");
+                            self.error(start, msg!(Code::NameUnderscore));
                             continue;
                         }
                         braces += i32::from(*symbol == "{") - i32::from(*symbol == "}");
@@ -157,15 +158,18 @@ impl Lexer<'_> {
                     None => {
                         self.at += c.len_utf8();
                         let hint = match c {
-                            ';' => "Deyimler satır sonuyla biter, `;` gerekmez.",
-                            '!' => "Olumsuzluk `değil` ile yazılır.",
-                            '&' => "`ve` kullan.",
-                            '|' => "`veya` kullan.",
-                            '\'' | '“' | '”' | '‘' | '’' => "Metinler \" işaretiyle yazılır.",
-                            _ => "",
+                            ';' => Some(Code::NoSemicolon),
+                            '!' => Some(Code::UseNot),
+                            '&' => Some(Code::UseAnd),
+                            '|' => Some(Code::UseOr),
+                            '\'' | '“' | '”' | '‘' | '’' => Some(Code::UseQuotes),
+                            _ => None,
                         };
-                        let error = Diagnostic::new(self.span(start), format!("`{c}` burada kullanılamaz."));
-                        self.errors.push(if hint.is_empty() { error } else { error.hint(hint) });
+                        let error = Diagnostic::new(self.span(start), msg!(Code::BadCharacter, c));
+                        self.errors.push(match hint {
+                            Some(hint) => error.hint(msg!(hint)),
+                            None => error,
+                        });
                         continue;
                     }
                 },
@@ -209,7 +213,7 @@ impl Lexer<'_> {
             }
             if self.peek().is_some_and(char::is_alphabetic) {
                 self.eat_while(char::is_alphanumeric);
-                self.error(start, "Sayının içinde harf var.");
+                self.error(start, msg!(Code::LetterInNumber));
                 return TokenKind::Int(0);
             }
         }
@@ -221,7 +225,7 @@ impl Lexer<'_> {
         match digits.parse::<u64>() {
             Ok(value) if value <= 1 << 63 => TokenKind::Int(value),
             _ => {
-                self.error(start, "Bu sayı `tam` türüne sığmıyor.");
+                self.error(start, msg!(Code::IntTooBig));
                 TokenKind::Int(0)
             }
         }
@@ -235,7 +239,7 @@ impl Lexer<'_> {
         loop {
             let at = self.at;
             let Some(c) = self.peek().filter(|c| *c != '\n') else {
-                self.error(start, "Metin kapanmamış, sonuna \" koy.");
+                self.error(start, msg!(Code::OpenText));
                 break;
             };
             self.at += c.len_utf8();
@@ -248,7 +252,7 @@ impl Lexer<'_> {
                         'n' => current.push('\n'),
                         't' => current.push('\t'),
                         '\\' | '"' | '{' | '}' => current.push(escaped),
-                        _ => self.error(at, "Böyle bir kaçış yok. Olanlar: \\n \\t \\\\ \\\" \\{ \\}"),
+                        _ => self.error(at, msg!(Code::BadEscape)),
                     }
                 }
                 '{' => {
@@ -258,9 +262,7 @@ impl Lexer<'_> {
                         // İçeride açılmış görünen metinlerin hataları bunun sonucudur.
                         self.errors.truncate(errors);
                         let span = Span { end: self.base + at as u32 + 1, ..self.span(at) };
-                        self.errors.push(
-                            Diagnostic::new(span, "Metnin içindeki `{` kapanmamış.").hint("Ayracın kendisini yazmak için \\{ kullan."),
-                        );
+                        self.errors.push(Diagnostic::new(span, msg!(Code::OpenBraceInText)).hint(msg!(Code::EscapeBrace)));
                         break;
                     }
                     self.at += 1;

@@ -209,7 +209,7 @@ async function start(): Promise<void> {
     }
     finish(data.failure ? t.halted : t.timing(milliseconds(compileTime), milliseconds(data.time)));
   };
-  const job: Job = { compiler: await compilerModule, wasm: result.wasm, input: input.value };
+  const job: Job = { compiler: await compilerModule, wasm: result.wasm, input: input.value, lang };
   current.postMessage(job);
 }
 
@@ -251,6 +251,11 @@ runButton.addEventListener('click', () => void start());
 input.addEventListener('input', changed);
 
 for (const [i, example] of examples.entries()) picker.add(new Option(t[example.title], String(i)));
+/** Seçili örneğin bir cümlelik açıklaması; kendi programında boş. */
+const describeExample = (): void => {
+  const example = picker.value === '' ? undefined : examples[Number(picker.value)];
+  find('aciklama').textContent = example ? t[`${example.title}About`] : '';
+};
 /** Seçim kutusu ekrandaki programı gösterir. Örnek değilse adı en üstte yazar. */
 let shown = '';
 function name(title: string): void {
@@ -259,6 +264,7 @@ function name(title: string): void {
   own.disabled = true;
   picker.add(own, 0);
   shown = '';
+  describeExample();
 }
 
 const kept = keeper<Program>({
@@ -286,6 +292,7 @@ picker.addEventListener('change', () => {
     if (worker) finish('');
     shown = picker.value = wanted;
     load(examples[Number(wanted)]!);
+    describeExample();
     kept.forget();
     void start();
   });
@@ -312,11 +319,13 @@ if (same < 0) {
   shown = picker.value = String(same);
 }
 load(first);
+describeExample();
 if (same >= 0) kept.forget();
 opening = false;
 
 try {
   compiler = new Compiler(await WebAssembly.instantiate(await compilerModule, {}));
+  compiler.language(lang);
   check();
   // Bağlantıyla gelen programı çalıştırmak, onu açanın kararı.
   if (!shared) void start();

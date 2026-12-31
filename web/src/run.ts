@@ -45,7 +45,7 @@ export function run(module: WebAssembly.Module, compiler: Compiler, input: strin
       yaz: (length: number) => write(read(length)),
       oku: () => (next < lines.length ? give(lines[next++]!) : -1),
       hata: (code: number, offset: number, a: bigint, b: bigint) => {
-        throw new Stopped({ message: code === STOP ? read(Number(a)) : compiler.fault(code, a, b), offset });
+        throw new Stopped({ message: code === STOP ? compiler.stopped(read(Number(a))) : compiler.fault(code, a, b), offset });
       },
       kesir_metni: (x: number) => give(compiler.showFloat(x)),
       metin_kesri: (length: number) => compiler.readFloat(read(length)),

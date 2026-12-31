@@ -2,6 +2,8 @@
 
 use std::fmt::Write;
 
+use crate::message::{Code, Lang, Message, msg};
+
 /// Kaynak metindeki bayt aralığı.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Span {
@@ -25,22 +27,22 @@ impl Span {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     pub span: Span,
-    pub message: String,
-    pub hint: Option<String>,
+    pub message: Message,
+    pub hint: Option<Message>,
 }
 
 impl Diagnostic {
-    pub fn new(span: Span, message: impl Into<String>) -> Self {
-        Diagnostic { span, message: message.into(), hint: None }
+    pub fn new(span: Span, message: Message) -> Self {
+        Diagnostic { span, message, hint: None }
     }
 
-    pub fn hint(mut self, hint: impl Into<String>) -> Self {
-        self.hint = Some(hint.into());
+    pub fn hint(mut self, hint: Message) -> Self {
+        self.hint = Some(hint);
         self
     }
 
     /// İletiyi, satırı ve altındaki işaretleri yazar.
-    pub fn render(&self, file: &str, source: &str) -> String {
+    pub fn render(&self, file: &str, source: &str, lang: Lang) -> String {
         let (line, column) = position(source, self.span.start);
         let text = source.lines().nth(line - 1).unwrap_or("");
         let number = line.to_string();
@@ -49,10 +51,10 @@ impl Diagnostic {
         let end = (self.span.end as usize).min(source.len());
         let marked = source.get(start..end).unwrap_or("").lines().next().unwrap_or("").chars().count();
         let indent: String = text.chars().take(column - 1).map(|c| if c == '\t' { '\t' } else { ' ' }).collect();
-        let mut out = format!("hata: {}\n{margin}--> {file}:{line}:{column}\n", self.message);
+        let mut out = format!("{}: {}\n{margin}--> {file}:{line}:{column}\n", msg!(Code::ErrorWord).text(lang), self.message.text(lang));
         let _ = writeln!(out, "{margin} |\n{number} | {text}\n{margin} | {indent}{}", "^".repeat(marked.max(1)));
         if let Some(hint) = &self.hint {
-            let _ = writeln!(out, "{margin} = {hint}");
+            let _ = writeln!(out, "{margin} = {}", hint.text(lang));
         }
         out
     }

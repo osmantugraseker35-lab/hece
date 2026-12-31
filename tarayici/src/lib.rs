@@ -3,16 +3,18 @@
 //! Sayfa `girdi(boy)` ile yer ister, UTF-8 metni oraya yazar ve bir işlev çağırır. Sonuç `cikti()` adresinde
 //! `cikti_boyu()` bayttır, sonraki çağrıya kadar geçerlidir.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fmt::Write;
 
 use hece::diagnostic::Diagnostic;
 use hece::emit::Fault;
+use hece::message::{Lang, stopped};
 use hece::number;
 
 thread_local! {
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static LANG: Cell<Lang> = const { Cell::new(Lang::Tr) };
 }
 
 fn input() -> String {
@@ -66,14 +68,26 @@ fn json(source: &str, errors: &[Diagnostic]) -> String {
     for (i, error) in errors.iter().enumerate() {
         let (from, to) = (utf16(source, error.span.start), utf16(source, error.span.end));
         let _ = write!(out, "{}{{\"from\":{from},\"to\":{to},\"message\":", if i > 0 { "," } else { "" });
-        quote(&error.message, &mut out);
+        quote(&error.message.text(LANG.get()), &mut out);
         if let Some(hint) = &error.hint {
             out.push_str(",\"hint\":");
-            quote(hint, &mut out);
+            quote(&hint.text(LANG.get()), &mut out);
         }
         out.push('}');
     }
     out + "]"
+}
+
+/// İletilerin dili: 1 İngilizce, 0 Türkçe.
+#[unsafe(no_mangle)]
+extern "C" fn dil(en: i32) {
+    LANG.set(if en == 1 { Lang::En } else { Lang::Tr });
+}
+
+/// Girdi, programı durduran iletidir; hazır işlevlerinki sayfanın diline çevrilir.
+#[unsafe(no_mangle)]
+extern "C" fn durus_metni() {
+    output(stopped(&input(), LANG.get()));
 }
 
 /// 1: çıktı modülün kendisi. 0: çıktı hataların JSON dizisi.
@@ -107,7 +121,7 @@ extern "C" fn konum(offset: u32) -> usize {
 
 #[unsafe(no_mangle)]
 extern "C" fn hata_metni(code: i32, a: i64, b: i64) {
-    let text = Fault::from_code(code).map_or_else(String::new, |fault| fault.text(a, b, ""));
+    let text = Fault::from_code(code).map_or_else(String::new, |fault| fault.text(a, b, "", LANG.get()));
     output(text);
 }
 

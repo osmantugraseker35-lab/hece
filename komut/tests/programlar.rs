@@ -13,7 +13,7 @@ static RUNNER: LazyLock<Runner> = LazyLock::new(Runner::default);
 
 fn output(source: &str, input: &str) -> (String, Option<String>) {
     let wasm = hece::compile(source).unwrap_or_else(|errors| {
-        let errors: Vec<String> = errors.iter().map(|error| error.render("deneme", source)).collect();
+        let errors: Vec<String> = errors.iter().map(|error| error.render("deneme", source, hece::message::Lang::Tr)).collect();
         panic!("{}", errors.join("\n"))
     });
     let input = input.to_string();

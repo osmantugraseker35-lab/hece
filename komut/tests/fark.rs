@@ -11,7 +11,7 @@ use ortak::{run, uretec, with_stack, yorumlayici};
 fn compare(runner: &Runner, seed: u64) -> Result<bool, String> {
     let source = uretec::program(seed);
     let (program, main) = hece::analyze(&source).map_err(|errors| {
-        let errors: Vec<String> = errors.iter().take(3).map(|error| error.render("üretilen", &source)).collect();
+        let errors: Vec<String> = errors.iter().take(3).map(|error| error.render("üretilen", &source, hece::message::Lang::Tr)).collect();
         format!("tohum {seed} derlenmedi:\n{}\n{source}", errors.join("\n"))
     })?;
     let expected = yorumlayici::interpret(&program, main);

@@ -541,3 +541,14 @@ dialog.kayitlar {
     color-scheme: light;
   }
 }
+
+#aciklama {
+  margin: 0;
+  padding: 0.4rem 1.25rem;
+  font-size: 0.9rem;
+  border-bottom: 1px solid var(--edge);
+}
+
+#aciklama:empty {
+  display: none;
+}

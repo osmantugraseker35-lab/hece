@@ -4,6 +4,8 @@
 
 hece ("syllable") is a small statically typed language with Turkish syntax. The compiler is written in Rust and emits WebAssembly GC; it runs on the command line through wasmtime and, compiled to WebAssembly itself, in the [playground](https://osmantugraseker35-lab.github.io/turkish-lang/). It has generics by monomorphisation, sum types with exhaustiveness checking, closures, local type inference, overflow-checked integers and Turkish-aware text functions. The code generator is tested by running random well-typed programs through both the compiled module and a reference interpreter and comparing the results.
 
+Error messages are Turkish on the command line; `--lang en` prints them in English. The playground follows the language you choose.
+
 ## Download
 
 If you use the old `hece.exe`, it cannot update itself: download `turkish-lang.exe` once by hand. Your saved data stays.
@@ -68,6 +70,8 @@ hece denetle dosya.hece         yalnızca hataları gösterir
 hece derle dosya.hece -o x.wasm modülü yazar
 hece wat dosya.hece             modülün okunur hâli
 ```
+
+Hata iletileri Türkçedir, `--lang en` İngilizce yazar.
 
 ## Dil
 

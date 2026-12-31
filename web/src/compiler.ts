@@ -17,6 +17,8 @@ interface Exports {
   hata_metni(code: number, a: bigint, b: bigint): void;
   kesir_metni(x: number): void;
   metin_kesri(): number;
+  dil(en: number): void;
+  durus_metni(): void;
   sin(x: number): number;
   cos(x: number): number;
   ln(x: number): number;
@@ -31,6 +33,18 @@ export class Compiler {
 
   constructor(instance: WebAssembly.Instance) {
     this.raw = instance.exports as unknown as Exports;
+  }
+
+  /** Hata iletilerinin dili. */
+  language(lang: 'en' | 'tr'): void {
+    this.raw.dil(lang === 'en' ? 1 : 0);
+  }
+
+  /** `dur` iletisi: hazır işlevlerinki sayfanın diline çevrilir, programınki olduğu gibi kalır. */
+  stopped(message: string): string {
+    this.give(encoder.encode(message));
+    this.raw.durus_metni();
+    return this.text();
   }
 
   private give(bytes: Uint8Array): void {

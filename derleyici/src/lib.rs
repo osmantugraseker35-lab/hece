@@ -7,6 +7,7 @@ pub mod diagnostic;
 pub mod emit;
 pub mod hir;
 pub mod lexer;
+pub mod message;
 pub mod number;
 pub mod parser;
 
