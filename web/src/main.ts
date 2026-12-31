@@ -9,9 +9,11 @@ import { Compiler, type Problem } from './compiler.ts';
 import { complete } from './complete.ts';
 import { examples } from './examples.ts';
 import wasmUrl from './hece.wasm?url';
+import { carry } from './dil.ts';
 import { keeper } from './kayitlar.ts';
 import { colors, hece, indentation } from './language.ts';
 import { fromHash, toHash, type Program } from './share.ts';
+import { lang, t, words } from './metin.ts';
 import './tema.ts';
 import type { Job, News } from './worker.ts';
 
@@ -51,7 +53,7 @@ const editor = new EditorView({
       hece,
       indentation,
       colors,
-      EditorView.contentAttributes.of({ 'aria-label': 'Program metni', autocapitalize: 'off' }),
+      EditorView.contentAttributes.of({ 'aria-label': t.editorLabel, autocapitalize: 'off' }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged && !opening) changed();
       }),
@@ -141,7 +143,7 @@ function describe(problem: { message: string; hint?: string | undefined; at?: nu
     const at = Math.min(problem.at, editor.state.doc.length);
     const jump = document.createElement('button');
     jump.type = 'button';
-    jump.textContent = `${editor.state.doc.lineAt(at).number}. satır`;
+    jump.textContent = t.line(editor.state.doc.lineAt(at).number);
     jump.addEventListener('click', () => {
       editor.dispatch({ selection: { anchor: Math.min(at, editor.state.doc.length) }, scrollIntoView: true });
       editor.focus();
@@ -152,17 +154,23 @@ function describe(problem: { message: string; hint?: string | undefined; at?: nu
   if (problem.hint) output.append(line(problem.hint, 'ipucu'));
 }
 
+/** Çalışan programdan gelen bilinen hata, sayfanın diline çevrilir. */
+function known(message: string): string {
+  const key = (Object.keys(words.tr) as (keyof typeof words.tr)[]).find((key) => words.tr[key] === message);
+  return key ? (t[key] as string) : message;
+}
+
 function finish(text: string): void {
   worker?.terminate();
   worker = null;
-  runButton.textContent = (document.documentElement.lang === "en" ? "Run" : 'Çalıştır');
+  runButton.textContent = t.run;
   status.textContent = text;
 }
 
-const milliseconds = (time: number): string => `${time.toLocaleString('tr', { maximumFractionDigits: time < 10 ? 1 : 0 })} ms`;
+const milliseconds = (time: number): string => `${time.toLocaleString(lang, { maximumFractionDigits: time < 10 ? 1 : 0 })} ms`;
 
 async function start(): Promise<void> {
-  if (worker) return finish('Durduruldu');
+  if (worker) return finish(t.stopped);
   if (!compiler) return;
   select(0);
   output.replaceChildren();
@@ -173,21 +181,21 @@ async function start(): Promise<void> {
   if ('problems' in result) {
     mark(result.problems);
     for (const problem of result.problems) describe({ ...problem, at: problem.from });
-    status.textContent = `${result.problems.length} hata`;
+    status.textContent = t.errors(result.problems.length);
     return;
   }
   mark([]);
   if (!WebAssembly.validate(result.wasm)) {
-    describe({ message: "Bu tarayıcı WebAssembly'nin çöp toplayıcısını desteklemiyor. Chrome 119, Firefox 120, Safari 18.2 ve sonrası gerekir." });
+    describe({ message: t.noGc });
     return;
   }
-  status.textContent = (document.documentElement.lang === "en" ? "Running" : 'Çalışıyor');
-  runButton.textContent = 'Durdur';
+  status.textContent = t.running;
+  runButton.textContent = t.stop;
   const current = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   worker = current;
   current.onerror = (event) => {
-    describe({ message: event.message });
-    finish('Hata');
+    describe({ message: known(event.message) });
+    finish(t.failed);
   };
   current.onmessage = ({ data }: MessageEvent<News>) => {
     if (worker !== current) return;
@@ -197,9 +205,9 @@ async function start(): Promise<void> {
     }
     if (data.failure) {
       const { message, offset } = data.failure;
-      describe({ message, at: offset === undefined ? undefined : compiler.position(text, offset) });
+      describe({ message: known(message), at: offset === undefined ? undefined : compiler.position(text, offset) });
     }
-    finish(data.failure ? 'Program durdu' : `derleme ${milliseconds(compileTime)}, çalışma ${milliseconds(data.time)}`);
+    finish(data.failure ? t.halted : t.timing(milliseconds(compileTime), milliseconds(data.time)));
   };
   const job: Job = { compiler: await compilerModule, wasm: result.wasm, input: input.value };
   current.postMessage(job);
@@ -210,9 +218,9 @@ function showCompiled(wasm: Uint8Array): void {
   const names = new Set(['ana', ...Array.from(source().matchAll(/işlev\s+([\p{L}_][\p{L}\p{N}_]*)/gu), (match) => match[1]!)]);
   const functions = compiler.wat(wasm).split(/^(?= {2}\(func )/m).slice(1);
   const own = functions.filter((text) => names.has(/\(@name "([^"]+)"\)|\$"?([\p{L}_][\p{L}\p{N}_]*)/u.exec(text)?.slice(1).find(Boolean) ?? ''));
-  const size = (wasm.length / 1024).toLocaleString('tr', { maximumFractionDigits: 1 });
+  const size = (wasm.length / 1024).toLocaleString(lang, { maximumFractionDigits: 1 });
   const code = own.map((text) => text.replace(/^ {2}/gm, '').replace(/\n(@custom|\(data|\(elem)[\s\S]*$/, '').trimEnd()).join('\n\n');
-  compiled.replaceChildren(line(`Modülün tamamı ${size} KB. Hazır işlevler gösterilmiyor.\n`, 'ipucu'), code);
+  compiled.replaceChildren(line(t.moduleSize(size), 'ipucu'), code);
 }
 
 function select(index: number): void {
@@ -227,7 +235,7 @@ function select(index: number): void {
 function openCompiled(): void {
   select(1);
   compiled.textContent = '';
-  if (compiler && !check()) compiled.textContent = (document.documentElement.lang === "en" ? "Fix the program errors first." : 'Program hatalı, önce onu düzelt.');
+  if (compiler && !check()) compiled.textContent = t.fixFirst;
 }
 
 tabs[0]!.addEventListener('click', () => select(0));
@@ -242,7 +250,7 @@ for (const [i, tab] of tabs.entries()) {
 runButton.addEventListener('click', () => void start());
 input.addEventListener('input', changed);
 
-for (const [i, example] of examples.entries()) picker.add(new Option(example.title, String(i)));
+for (const [i, example] of examples.entries()) picker.add(new Option(t[example.title], String(i)));
 /** Seçim kutusu ekrandaki programı gösterir. Örnek değilse adı en üstte yazar. */
 let shown = '';
 function name(title: string): void {
@@ -257,7 +265,7 @@ const kept = keeper<Program>({
   key: 'hece',
   extension: '.hece',
   accept: '.hece,.txt,text/plain',
-  suggest: document.documentElement.lang === 'en' ? 'my-program' : 'programım',
+  suggest: t.myProgram,
   current: () => ({ source: source(), input: input.value }),
   open: (program, title) => {
     if (worker) finish('');
@@ -291,15 +299,15 @@ shareButton.addEventListener('click', async () => {
   } catch {
     copied = false;
   }
-  shareButton.textContent = copied ? (document.documentElement.lang === "en" ? "Copied" : 'Kopyalandı') : 'Adresi elle kopyala';
-  setTimeout(() => (shareButton.textContent = (document.documentElement.lang === "en" ? "Copy link" : 'Bağlantıyı kopyala')), 2000);
+  shareButton.textContent = copied ? t.copied : t.copyByHand;
+  setTimeout(() => (shareButton.textContent = t.copyLink), 2000);
 });
 
 const shared = await fromHash(location.hash);
-const first = shared ?? saved() ?? examples[0]!;
+const first = carry<Program>('hece-acik', () => ({ source: source(), input: input.value })) ?? shared ?? saved() ?? examples[0]!;
 const same = examples.findIndex((example) => example.source === first.source);
 if (same < 0) {
-  name(shared ? (document.documentElement.lang === "en" ? "Shared program" : 'Paylaşılan program') : (document.documentElement.lang === "en" ? "Last edited" : 'Son yazdığın'));
+  name(shared ? t.shared : t.lastEdited);
 } else {
   shown = picker.value = String(same);
 }
@@ -313,5 +321,5 @@ try {
   // Bağlantıyla gelen programı çalıştırmak, onu açanın kararı.
   if (!shared) void start();
 } catch (error) {
-  describe({ message: `Derleyici yüklenemedi: ${(error as Error).message}` });
+  describe({ message: t.loadFailed((error as Error).message) });
 }

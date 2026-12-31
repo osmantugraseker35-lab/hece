@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Turkish Lang</title>
-    <meta name="description" content="Sözdizimi Türkçe, türleri denetlenen, WebAssembly'ye derlenen küçük bir programlama dili. Tarayıcıda dene." />
-    <link rel="canonical" href="https://osmantugraseker35-lab.github.io/hece/" />
+    <title data-t="title">Turkish Lang</title>
+    <meta name="description" content="A small statically typed programming language with Turkish keywords that compiles to WebAssembly. Try it in your browser." data-t-attr="content:description" />
+    <link rel="canonical" href="https://osmantugraseker35-lab.github.io/turkish-lang/" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="hece: Türkçe programlama dili" />
-    <meta property="og:description" content="Sözdizimi Türkçe, türleri denetlenen, WebAssembly'ye derlenen küçük bir programlama dili. Tarayıcıda dene." />
-    <meta property="og:url" content="https://osmantugraseker35-lab.github.io/hece/" />
-    <meta property="og:image" content="https://raw.githubusercontent.com/osmantugraseker35-lab/hece/main/docs/paylasim.jpg" />
+    <meta property="og:title" content="Turkish Lang: a programming language with Turkish keywords" />
+    <meta property="og:description" content="A small statically typed programming language with Turkish keywords that compiles to WebAssembly. Try it in your browser." />
+    <meta property="og:url" content="https://osmantugraseker35-lab.github.io/turkish-lang/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/osmantugraseker35-lab/turkish-lang/main/docs/paylasim.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -19,104 +19,48 @@
     <meta name="theme-color" content="#1b332c" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23fff'/%3E%3Ctext x='3' y='23' font-family='sans-serif' font-size='22' font-weight='700'%3E%3Ctspan fill='%23c4342b'%3Eh%3C/tspan%3E%3Ctspan fill='%231d4bb5'%3Ec%3C/tspan%3E%3C/text%3E%3C/svg%3E" />
     <script>try { const t = localStorage.getItem('hece-tema'); if (t === 'koyu' || t === 'acik') document.documentElement.dataset.tema = t; } catch {}</script>
+    <script>try { var k = 'turkish-lang:language', q = new URLSearchParams(location.search).get('lang'); if (q === 'tr' || q === 'en') localStorage.setItem(k, q); else q = localStorage.getItem(k); } catch (e) {} if (q === 'tr') { document.documentElement.lang = 'tr'; document.documentElement.classList.add('bekle'); setTimeout(function () { document.documentElement.classList.add('hazir'); }, 3000); }</script>
+    <style>.bekle:not(.hazir) body { visibility: hidden; }</style>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <header>
-      <h1 aria-label="hece"><span>he</span><span>ce</span></h1>
-      <p>Türkçe yazılan, WebAssembly'ye derlenen programlama dili</p>
+      <h1 aria-label="Turkish Lang" data-t-html="logo" data-t-attr="aria-label:name"><span>Turkish</span> <span>Lang</span></h1>
+      <p data-t="tagline">A programming language written in Turkish, compiled to WebAssembly</p>
       <nav>
-        <a href="https://github.com/osmantugraseker35-lab/hece#dil">Dili öğren</a>
-        <a href="https://github.com/osmantugraseker35-lab/hece">GitHub</a>
-        <button type="button" class="tema" data-anahtar="hece-tema" data-koyu="Koyu tema" data-acik="Açık tema" hidden></button>
+        <a href="https://github.com/osmantugraseker35-lab/turkish-lang#dil" data-t="learn">Learn the language</a>
+        <a href="https://github.com/osmantugraseker35-lab/turkish-lang">GitHub</a>
+        <button type="button" class="tema" data-anahtar="hece-tema" data-koyu="Dark theme" data-acik="Light theme" data-t-attr="data-koyu:dark;data-acik:light" hidden></button>
+        <button type="button" class="dil" data-anahtar="turkish-lang:language" lang="tr" hidden>Türkçe</button>
       </nav>
     </header>
     <main>
       <section class="kaynak" aria-label="Program">
         <div class="bar">
-          <label for="ornek">Örnek</label>
+          <label for="ornek" data-t="example">Example</label>
           <select id="ornek"></select>
-          <button id="paylas" type="button">Bağlantıyı kopyala</button>
+          <button id="paylas" type="button" data-t="copyLink">Copy link</button>
         </div>
         <div id="duzenleyici"></div>
       </section>
-      <section class="sonuc" aria-label="Sonuç">
+      <section class="sonuc" aria-label="Result" data-t-attr="aria-label:result">
         <div class="bar">
-          <button id="calistir" type="button" class="asil" aria-keyshortcuts="Control+Enter">Çalıştır</button>
+          <button id="calistir" type="button" class="asil" aria-keyshortcuts="Control+Enter" data-t="run">Run</button>
           <span id="durum" role="status"></span>
-          <div class="sekmeler" role="tablist" aria-label="Görünüm">
-            <button type="button" role="tab" id="sekme-cikti" aria-controls="cikti" aria-selected="true">Çıktı</button>
-            <button type="button" role="tab" id="sekme-derlenmis" aria-controls="derlenmis" aria-selected="false" tabindex="-1">Derlenmiş hâli</button>
+          <div class="sekmeler" role="tablist" aria-label="View" data-t-attr="aria-label:view">
+            <button type="button" role="tab" id="sekme-cikti" aria-controls="cikti" aria-selected="true" data-t="output">Output</button>
+            <button type="button" role="tab" id="sekme-derlenmis" aria-controls="derlenmis" aria-selected="false" tabindex="-1" data-t="compiled">Compiled code</button>
           </div>
         </div>
         <pre id="cikti" role="tabpanel" aria-labelledby="sekme-cikti" tabindex="0"></pre>
         <pre id="derlenmis" role="tabpanel" aria-labelledby="sekme-derlenmis" tabindex="0" hidden></pre>
         <div class="girdi">
-          <label for="girdi">Girdi <span>(<code>oku()</code> satır satır buradan okur)</span></label>
+          <label for="girdi" data-t-html="input">Input <span>(<code>oku()</code> reads it line by line)</span></label>
           <textarea id="girdi" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
         </div>
       </section>
     </main>
-    <noscript>Bu sayfa derleyiciyi tarayıcında çalıştırır, JavaScript açık olmalı.</noscript>
+    <noscript>This page runs the compiler in your browser and needs JavaScript. Derleyici tarayıcında çalışır, JavaScript açık olmalı.</noscript>
     <script type="module" src="/src/main.ts"></script>
-  <script>
-(() => {
-    const key = 'turkish-lang:language';
-    const url = new URL(location.href);
-    const requested = url.searchParams.get('lang');
-    let saved;
-    try { saved = localStorage.getItem(key); } catch {}
-    const lang = (requested === 'en' || requested === 'tr' ? requested : saved) === 'tr' ? 'tr' : 'en';
-    document.documentElement.lang = lang;
-    const labels = {
-  "hece: Türkçe programlama dili": "Turkish Lang",
-  "he": "Turkish ",
-  "ce": "Lang",
-  "Türkçe yazılan, WebAssembly'ye derlenen programlama dili": "A programming language written in Turkish and compiled to WebAssembly",
-  "Dili öğren": "Learn the language",
-  "Örnek": "Example",
-  "Bağlantıyı kopyala": "Copy link",
-  "Çalıştır": "Run",
-  "Çıktı": "Output",
-  "Derlenmiş hâli": "Compiled code",
-  "Girdi": "Input",
-  "satır satır buradan okur)": "reads one line at a time)",
-  "Bu sayfa derleyiciyi tarayıcında çalıştırır, JavaScript açık olmalı.": "Enable JavaScript to run the compiler in your browser.",
-  "Görünüm": "View",
-  "Sonuç": "Result",
-  "Koyu tema": "Dark theme",
-  "Açık tema": "Light theme"
-};
-    if (lang === 'en') {
-      const translate = value => {
-        const text = value.trim();
-        return Object.hasOwn(labels, text) ? value.replace(text, () => labels[text]) : value;
-      };
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        const node = walker.currentNode;
-        if (!node.parentElement.closest('script,style,pre,code,textarea,[contenteditable]')) node.data = translate(node.data);
-      }
-      for (const attr of ['aria-label','title','placeholder','data-koyu','data-acik']) {
-        for (const el of document.querySelectorAll('[' + attr + ']')) el.setAttribute(attr, translate(el.getAttribute(attr)));
-      }
-    }
-    const theme = document.querySelector('#tema, button.tema, #theme');
-    if (!theme) return;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = theme.classList.contains('plain') ? 'plain' : 'language-switch';
-    button.textContent = lang === 'en' ? 'Türkçe' : 'English';
-    button.lang = lang === 'en' ? 'tr' : 'en';
-    button.onclick = () => {
-      const next = button.lang;
-      try { localStorage.setItem(key, next); } catch {}
-      const current = new URL(location.href);
-      current.searchParams.set('lang', next);
-      location.assign(current.href);
-    };
-    theme.before(button);
-  })();
-</script>
-</body>
+  </body>
 </html>
