@@ -34,6 +34,12 @@ hata: Karşılanmayan durum var: `Kutu(_, Var(yanlış))`
   = `Kutu(_, Var(yanlış)) -> ...` ya da `_ -> ...` ekle.
 ```
 
+## İndir
+
+Windows için [hece.exe](https://github.com/osmantugraseker35-lab/hece/releases/latest/download/hece.exe): indirip çift tıkla, kurulum istemez. Deneme sayfasının aynısıdır.
+
+Exe imzasız olduğu için Windows ilk açılışta uyarır: "Ek bilgi", sonra "Yine de çalıştır". WebView2 ister, Windows 11'de hazır gelir. Her açılışta bir kez yeni sürüm için GitHub'a bakar.
+
 ## Kurulum
 
 Rust 1.98 ya da yenisi gerekir.
@@ -158,6 +164,10 @@ npm run dev
 ## In English
 
 hece ("syllable") is a small statically typed language with Turkish syntax. The compiler is written in Rust and emits WebAssembly GC; it runs on the command line through wasmtime and, compiled to WebAssembly itself, in the [playground](https://osmantugraseker35-lab.github.io/hece/). It has generics by monomorphisation, sum types with exhaustiveness checking, closures, local type inference, overflow-checked integers and Turkish-aware text functions. The code generator is tested by running random well-typed programs through both the compiled module and a reference interpreter and comparing the results.
+
+### Download
+
+[hece.exe](https://github.com/osmantugraseker35-lab/hece/releases/latest/download/hece.exe) for Windows runs the same page as the browser demo, no installation. It is unsigned, so Windows warns on first launch: "More info", then "Run anyway". It needs WebView2, which Windows 11 includes, and checks GitHub for an update once at each launch.
 
 ## Lisans
 
