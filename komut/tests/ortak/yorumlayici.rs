@@ -166,18 +166,18 @@ impl Interpreter<'_> {
             }
             Stmt::Assign { local, op, value, span } => {
                 let cell = frame.locals[*local].clone().unwrap();
-                let old = cell.borrow().clone();
                 let mut value = self.expr(value, frame)?;
                 if let Some(op) = op {
+                    let old = cell.borrow().clone();
                     value = self.arithmetic(*op, old, value, *span)?;
                 }
                 *cell.borrow_mut() = value;
             }
             Stmt::SetField { object, field, op, value, span } => {
                 let Value::Struct(_, fields) = self.expr(object, frame)? else { panic!("yapı değil") };
-                let old = fields.borrow()[*field].clone();
                 let mut value = self.expr(value, frame)?;
                 if let Some(op) = op {
+                    let old = fields.borrow()[*field].clone();
                     value = self.arithmetic(*op, old, value, *span)?;
                 }
                 fields.borrow_mut()[*field] = value;
@@ -185,16 +185,15 @@ impl Interpreter<'_> {
             Stmt::SetIndex { list, index, op, value, span } => {
                 let list = self.expr(list, frame)?.list();
                 let at = self.expr(index, frame)?.int();
+                let mut value = self.expr(value, frame)?;
                 let length = list.borrow().len();
                 if at < 0 || at >= length as i64 {
                     return self.fail(Fault::OutOfBounds, at, length as i64, self.at(index.span));
                 }
-                let old = list.borrow()[at as usize].clone();
-                let mut value = self.expr(value, frame)?;
                 if let Some(op) = op {
+                    let old = list.borrow()[at as usize].clone();
                     value = self.arithmetic(*op, old, value, *span)?;
                 }
-                // Değer hesaplanırken liste kısaldıysa yazılan kaybolur, uzadıysa eski dizide kalabilir. Üreteç bunu yapmaz.
                 list.borrow_mut()[at as usize] = value;
             }
             Stmt::While { condition, body } => while self.expr(condition, frame)?.bool() && self.turn(body, frame)? {},
@@ -506,14 +505,19 @@ impl Interpreter<'_> {
                 Value::List(Rc::new(RefCell::new(vec![value.clone(); index(count)])))
             }
             ("dilim", [value, from, to]) => {
-                let chars = value.chars();
-                if to.int() < 0 || index(to) > chars.len() {
-                    return self.fail(Fault::OutOfBounds, to.int(), 0, here);
+                let length = if let Value::Text(chars) = value { chars.len() } else { value.list().borrow().len() } as i64;
+                let (from, to) = (from.int(), to.int());
+                if from as u64 > to as u64 {
+                    return self.fail(Fault::BadRange, from, to, here);
                 }
-                if from.int() < 0 || from.int() > to.int() {
-                    return self.fail(Fault::OutOfBounds, from.int(), 0, here);
+                if to > length || to < 0 {
+                    return self.fail(Fault::RangeTooLong, to, length, here);
                 }
-                Value::Text(chars[index(from)..index(to)].into())
+                let range = from as usize..to as usize;
+                match value {
+                    Value::Text(chars) => Value::Text(chars[range].into()),
+                    _ => Value::List(Rc::new(RefCell::new(value.list().borrow()[range].to_vec()))),
+                }
             }
             ("_kod", [value, at]) => Value::Int(value.chars()[index(at)] as i64),
             ("kodlar", [value]) => Value::List(Rc::new(RefCell::new(value.chars().iter().map(|c| Value::Int(*c as i64)).collect()))),

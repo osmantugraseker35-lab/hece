@@ -287,7 +287,11 @@ impl Generator {
         self.line(&format!("değişken {count} = {start}"));
         self.vars.push(Var { name: count.clone(), ty: Ty::Int, mutable: true });
         self.line(&format!("sabit {name} = (a: tam) -> {{"));
+        let list = self.vars.iter().find(|var| matches!(&var.ty, Ty::List(item) if **item == Ty::Int)).map(|var| var.name.clone());
         self.scoped(|this| {
+            if let Some(list) = list {
+                this.line(&format!("eğer {list}.uzunluk() < 9 {{ {list}.ekle(a) }} değilse {{ {list}.çıkar() }}"));
+            }
             this.vars.push(Var { name: "a".into(), ty: Ty::Int, mutable: false });
             this.line(&format!("{count} = ({count} + a % 100) % 1000"));
             let condition = this.expr(&Ty::Bool, 1);
@@ -361,11 +365,9 @@ impl Generator {
         }
     }
 
-    /// Çağrı içermeyen ifade: hesaplanırken hiçbir listeyi değiştirmez.
+    /// Küçük bir ifade; yazıldığı yeri değiştiren bir çağrı içerebilir.
     fn simple(&mut self, ty: &Ty) -> String {
-        let functions = std::mem::take(&mut self.functions);
         let value = self.expr(ty, 1);
-        self.functions = functions;
         if *ty == Ty::Text { format!("kısa({value})") } else { value }
     }
 

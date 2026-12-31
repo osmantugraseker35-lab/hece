@@ -222,12 +222,9 @@ impl<'e, 'p> Func<'e, 'p> {
                 if slot.cell.is_some() {
                     self.push(I::LocalGet(slot.index));
                 }
-                if op.is_some() {
-                    self.read(slot);
-                }
-                self.expr(value);
-                if let Some(op) = op {
-                    self.arithmetic(*op, &ty, value, *span);
+                match op {
+                    Some(op) => self.update(*op, &ty, value, *span, |this| this.read(slot)),
+                    None => self.expr(value),
                 }
                 self.push(match slot.cell {
                     Some(cell) => I::StructSet { struct_type_index: cell, field_index: 0 },
@@ -242,11 +239,11 @@ impl<'e, 'p> Func<'e, 'p> {
                 if let Some(op) = op {
                     let this = self.scratch(reference(index));
                     self.push(I::LocalTee(this));
-                    self.push(I::LocalGet(this));
-                    self.push(I::StructGet { struct_type_index: place.0, field_index: place.1 });
-                    self.expr(value);
                     let ty = self.ty(&value.ty);
-                    self.arithmetic(*op, &ty, value, *span);
+                    self.update(*op, &ty, value, *span, |func| {
+                        func.push(I::LocalGet(this));
+                        func.push(I::StructGet { struct_type_index: place.0, field_index: place.1 });
+                    });
                     self.release(reference(index), this);
                 } else {
                     self.expr(value);
@@ -256,7 +253,13 @@ impl<'e, 'p> Func<'e, 'p> {
             Stmt::SetIndex { list, index, op, value, span } => {
                 let Type::List(item) = self.ty(&list.ty) else { unreachable!() };
                 let items = self.emitter.types.items(self.emitter.program, &item);
-                self.element(list, index, index.span);
+                // Değer hesaplanırken liste büyüyüp başka diziye taşınabilir, dizi ondan sonra alınır.
+                let place = self.place(list, index);
+                let stored = self.emitter.value(&item).unwrap();
+                let new = self.scratch(stored);
+                self.expr(value);
+                self.push(I::LocalSet(new));
+                self.element(place, &list.ty, index.span);
                 if let Some(op) = op {
                     let (array, at) = (self.scratch(reference(items)), self.scratch(ValType::I32));
                     self.push(I::LocalSet(at));
@@ -265,14 +268,15 @@ impl<'e, 'p> Func<'e, 'p> {
                     self.push(I::LocalGet(array));
                     self.push(I::LocalGet(at));
                     self.push(I::ArrayGet(items));
-                    self.expr(value);
+                    self.push(I::LocalGet(new));
                     self.arithmetic(*op, &item, value, *span);
                     self.release(reference(items), array);
                     self.release(ValType::I32, at);
                 } else {
-                    self.expr(value);
+                    self.push(I::LocalGet(new));
                 }
                 self.push(I::ArraySet(items));
+                self.release(stored, new);
             }
             Stmt::While { condition, body } => {
                 let leave = self.open(I::Block(BlockType::Empty));
@@ -418,8 +422,25 @@ impl<'e, 'p> Func<'e, 'p> {
         self.push(I::ArrayNewFixed { array_type_index: text, array_size: 1 });
     }
 
-    /// `kaynak[yer]`: sınırı denetler, diziyi ve `i32` yeri yığına koyar.
-    fn element(&mut self, object: &Expr, index: &Expr, span: Span) {
+    /// `yer op= değer` işleminin sonucunu yığına koyar. Değer önce hesaplanır; yeri kendisi de değiştirebilir.
+    fn update(&mut self, op: BinaryOp, ty: &Type, value: &Expr, span: Span, read: impl FnOnce(&mut Self)) {
+        if value.is_still() {
+            read(self);
+            self.expr(value);
+        } else {
+            let stored = self.emitter.value(ty).unwrap();
+            let new = self.scratch(stored);
+            self.expr(value);
+            self.push(I::LocalSet(new));
+            read(self);
+            self.push(I::LocalGet(new));
+            self.release(stored, new);
+        }
+        self.arithmetic(op, ty, value, span);
+    }
+
+    /// `kaynak[yer]` için iki geçici değişken: kaynak ve `i64` yer.
+    fn place(&mut self, object: &Expr, index: &Expr) -> (u32, u32) {
         let ty = self.ty(&object.ty);
         let whole = self.emitter.value(&ty).unwrap();
         let source = self.scratch(whole);
@@ -427,7 +448,15 @@ impl<'e, 'p> Func<'e, 'p> {
         self.expr(object);
         self.push(I::LocalSet(source));
         self.expr(index);
-        self.push(I::LocalTee(at));
+        self.push(I::LocalSet(at));
+        (source, at)
+    }
+
+    /// Sınırı denetler, diziyi ve `i32` yeri yığına koyar. Geçici değişkenleri bırakır.
+    fn element(&mut self, (source, at): (u32, u32), ty: &Type, span: Span) {
+        let ty = self.ty(ty);
+        let whole = self.emitter.value(&ty).unwrap();
+        self.push(I::LocalGet(at));
         self.push(I::LocalGet(source));
         self.length(&ty);
         self.push(I::I64ExtendI32U);
@@ -555,7 +584,8 @@ impl<'e, 'p> Func<'e, 'p> {
                 self.push(I::StructGet { struct_type_index: index, field_index: *field as u32 });
             }
             ExprKind::Index { object, index } => {
-                self.element(object, index, index.span);
+                let place = self.place(object, index);
+                self.element(place, &object.ty, index.span);
                 match self.ty(&object.ty) {
                     Type::List(item) => self.get_item(&item),
                     _ => self.letter(),

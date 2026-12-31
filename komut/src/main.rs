@@ -35,10 +35,10 @@ fn options(args: impl Iterator<Item = String>) -> Result<Options, String> {
         Some("denetle") => Action::Check,
         Some("derle") => Action::Compile,
         Some("wat") => Action::Wat,
-        Some("çalıştır" | "calistir") | Some(_) => Action::Run,
+        Some(_) => Action::Run,
         None => return Err(USAGE.into()),
     };
-    if matches!(args.peek().map(String::as_str), Some("denetle" | "derle" | "wat" | "çalıştır" | "calistir")) {
+    if matches!(args.peek().map(String::as_str), Some("denetle" | "derle" | "wat")) {
         args.next();
     }
     let (mut file, mut output, mut seed) = (None, None, None);

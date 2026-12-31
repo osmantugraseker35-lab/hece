@@ -66,8 +66,9 @@ fn calisma_hatalari_satiri_gosterir() {
 /// Hazır işlevin içinde çıkan hata, onu çağıran satırda gösterilir.
 #[test]
 fn hazir_islevdeki_hata_cagiran_satirda() {
-    stops("sabit l = [3, 1]\nyaz(l.dilim(0, 5))", "2:5 2. öğe istendi, geçerli yerler 0 ile 1 arası.");
-    stops("yaz(\"abc\".dilim(2, 1))", "1:5 2. öğe istendi ama içi boş.");
+    stops("sabit l = [3, 1]\nyaz(l.dilim(0, 5))", "2:5 5. yere kadar istendi, uzunluk 2.");
+    stops("yaz(\"abc\".dilim(2, 1))", "1:5 2 ile 1 arası kesilemez, baş sıfırdan küçük ya da sondan büyük olamaz.");
+    stops("yaz([1].dilim(-1, 1))", "1:5 -1 ile 1 arası kesilemez, baş sıfırdan küçük ya da sondan büyük olamaz.");
 }
 
 #[test]
@@ -89,6 +90,14 @@ fn yazma_sirasi_ve_hesaplama_sirasi() {
     prints(&format!("{log}yaz(İki(b: g(1), a: g(2)))"), "1\n2\nİki(a: 2, b: 1)");
     prints(&format!("{log}yaz(g(1) - g(2) * g(3))"), "1\n2\n3\n-5");
     prints(&format!("{log}yaz(g(1) == 2 ve g(5) == 5)\nyaz(g(1) == 1 veya g(5) == 5)"), "1\nyanlış\n1\ndoğru");
+}
+
+/// Atamanın sağı önce hesaplanır; hesaplanırken yer değişirse yeni hâli kullanılır.
+#[test]
+fn atamanin_sagi_yeri_degistirebilir() {
+    prints("sabit l = [1]\nsabit büyüt = () -> {\n  her i içinde 0..50 { l.ekle(i) }\n  7\n}\nl[0] = büyüt()\nl[1] += büyüt()\nyaz(l[0])\nyaz(l[1])", "7\n7");
+    prints("değişken n = 1\nsabit artır = () -> {\n  n += 10\n  100\n}\nn += artır()\nyaz(n)", "111");
+    stops("sabit l = [1]\nsabit boşalt = () -> {\n  l.çıkar()\n  5\n}\nl[0] = boşalt()", "6:3 0. öğe istendi ama içi boş.");
 }
 
 #[test]

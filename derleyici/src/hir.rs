@@ -139,6 +139,19 @@ pub struct Expr {
     pub span: Span,
 }
 
+impl Expr {
+    /// Hesaplanırken hiçbir değişkeni ya da listeyi değiştiremeyeceği belli olan ifade.
+    pub fn is_still(&self) -> bool {
+        match &self.kind {
+            ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Bool(_) | ExprKind::Text(_) | ExprKind::Local(_) => true,
+            ExprKind::Not(value) | ExprKind::Negate(value) => value.is_still(),
+            ExprKind::Field { object, .. } => object.is_still(),
+            ExprKind::Binary(_, a, b) | ExprKind::Index { object: a, index: b } => a.is_still() && b.is_still(),
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum ExprKind {
     Int(i64),

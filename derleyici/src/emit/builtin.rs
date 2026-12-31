@@ -110,7 +110,6 @@ pub fn compile(emitter: &mut Emitter, id: FunctionId, args: Rc<[Type]>) -> Compi
             let out = func.emitter.runtime(Runtime::TextOut);
             func.all([I::LocalGet(0), I::Call(out), I::Call(import("metin_kesri"))]);
         }
-        "_bitler" => func.all([I::LocalGet(0), I::I64ReinterpretF64]),
         "_karıştır" => {
             let x = func.scratch(ValType::I64);
             func.all([I::LocalGet(0), I::I64Const(HASH_FACTOR), I::I64Mul, I::LocalGet(1), I::I64Add, I::LocalTee(x), I::LocalGet(x)]);
@@ -118,11 +117,15 @@ pub fn compile(emitter: &mut Emitter, id: FunctionId, args: Rc<[Type]>) -> Compi
             func.all([I::LocalGet(x), I::I64Const(29), I::I64ShrU, I::I64Xor, I::I64Const(i64::MAX), I::I64And]);
         }
         "uzunluk" if first_is_text => func.all([I::LocalGet(0), I::ArrayLen, I::I64ExtendI32U]),
-        "dilim" => slice(&mut func, text),
+        "dilim" if first_is_text => {
+            let length = func.scratch(ValType::I32);
+            func.all([I::LocalGet(0), I::ArrayLen, I::LocalSet(length)]);
+            slice(&mut func, length, text, |func| func.push(I::LocalGet(0)));
+        }
         "_kod" => {
-            let checked = func.scratch(ValType::I64);
-            func.all([I::LocalGet(1), I::LocalTee(checked), I::LocalGet(0), I::ArrayLen, I::I64ExtendI32U, I::I64GeU]);
-            func.fail_here(Fault::OutOfBounds, I::LocalGet(1), I::I64Const(0));
+            let length = func.scratch(ValType::I64);
+            func.all([I::LocalGet(1), I::LocalGet(0), I::ArrayLen, I::I64ExtendI32U, I::LocalTee(length), I::I64GeU]);
+            func.fail_here(Fault::OutOfBounds, I::LocalGet(1), I::LocalGet(length));
             func.all([I::LocalGet(0), I::LocalGet(1), I::I32WrapI64, I::ArrayGet(text), I::I64ExtendI32U]);
         }
         "kodlar" => {
@@ -153,7 +156,7 @@ pub fn compile(emitter: &mut Emitter, id: FunctionId, args: Rc<[Type]>) -> Compi
             });
             func.push(I::LocalGet(made));
         }
-        name @ ("uzunluk" | "ekle" | "çıkar" | "liste") => {
+        name @ ("uzunluk" | "ekle" | "çıkar" | "liste" | "dilim") => {
             let item = match (&types[0], name) {
                 (_, "liste") => types[1].clone(),
                 (Type::List(item), _) => (**item).clone(),
@@ -169,19 +172,17 @@ pub fn compile(emitter: &mut Emitter, id: FunctionId, args: Rc<[Type]>) -> Compi
 
 pub const HASH_FACTOR: i64 = 0x9E37_79B9_7F4A_7C15_u64 as i64;
 
-fn slice(func: &mut Func, text: u32) {
-    let made = func.scratch(reference(text));
-    let length = |func: &mut Func| func.all([I::LocalGet(0), I::ArrayLen, I::I64ExtendI32U]);
-    // 0 <= baş <= son <= uzunluk
-    func.push(I::LocalGet(2));
-    length(func);
-    func.push(I::I64GtU);
-    func.fail_here(Fault::OutOfBounds, I::LocalGet(2), I::I64Const(0));
+/// `dilim(kaynak, baş, son)`: denetler ve yeni diziyi yığına koyar. `length` kaynağın `i32` uzunluğudur.
+fn slice(func: &mut Func, length: u32, array: u32, source: impl FnOnce(&mut Func)) {
+    let (made, wide) = (func.scratch(reference(array)), func.scratch(ValType::I64));
     func.all([I::LocalGet(1), I::LocalGet(2), I::I64GtU]);
-    func.fail_here(Fault::OutOfBounds, I::LocalGet(1), I::I64Const(0));
-    func.all([I::LocalGet(2), I::LocalGet(1), I::I64Sub, I::I32WrapI64, I::ArrayNewDefault(text), I::LocalTee(made), I::I32Const(0)]);
-    func.all([I::LocalGet(0), I::LocalGet(1), I::I32WrapI64, I::LocalGet(made), I::ArrayLen]);
-    func.all([I::ArrayCopy { array_type_index_dst: text, array_type_index_src: text }, I::LocalGet(made)]);
+    func.fail_here(Fault::BadRange, I::LocalGet(1), I::LocalGet(2));
+    func.all([I::LocalGet(2), I::LocalGet(length), I::I64ExtendI32U, I::LocalTee(wide), I::I64GtU]);
+    func.fail_here(Fault::RangeTooLong, I::LocalGet(2), I::LocalGet(wide));
+    func.all([I::LocalGet(2), I::LocalGet(1), I::I64Sub, I::I32WrapI64, I::ArrayNewDefault(array), I::LocalTee(made), I::I32Const(0)]);
+    source(func);
+    func.all([I::LocalGet(1), I::I32WrapI64, I::LocalGet(made), I::ArrayLen]);
+    func.all([I::ArrayCopy { array_type_index_dst: array, array_type_index_src: array }, I::LocalGet(made)]);
 }
 
 fn list_function(func: &mut Func, name: &str, item: &Type) {
@@ -191,6 +192,12 @@ fn list_function(func: &mut Func, name: &str, item: &Type) {
     let (length, array) = (I::StructGet { struct_type_index: list, field_index: 0 }, I::StructGet { struct_type_index: list, field_index: 1 });
     match name {
         "uzunluk" => func.all([I::LocalGet(0), length, I::I64ExtendI32U]),
+        "dilim" => {
+            let (n, made) = (func.scratch(ValType::I32), func.scratch(reference(items)));
+            func.all([I::LocalGet(0), length.clone(), I::LocalSet(n)]);
+            slice(func, n, items, |func| func.all([I::LocalGet(0), array]));
+            func.all([I::LocalSet(made), I::LocalGet(made), I::ArrayLen, I::LocalGet(made), I::StructNew(list)]);
+        }
         "ekle" => {
             let (n, old, new) = (func.scratch(ValType::I32), func.scratch(reference(items)), func.new_local(reference(items)));
             func.all([I::LocalGet(0), length, I::LocalTee(n), I::LocalGet(0), array, I::LocalTee(old), I::ArrayLen, I::I32Eq]);

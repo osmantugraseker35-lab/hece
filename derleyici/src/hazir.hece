@@ -55,7 +55,6 @@ yerleşik işlev cos(x: kesir) -> kesir
 yerleşik işlev ln(x: kesir) -> kesir
 yerleşik işlev üs(x: kesir, y: kesir) -> kesir
 yerleşik işlev _kesire(m: metin) -> kesir
-yerleşik işlev _bitler(x: kesir) -> tam
 yerleşik işlev _karıştır(a: tam, b: tam) -> tam
 
 işlev yuvarla(x: kesir) -> kesir {
@@ -165,11 +164,7 @@ işlev ters<T>(liste: [T]) -> [T] {
   sonuç
 }
 
-işlev dilim<T>(liste: [T], baş: tam, son: tam) -> [T] {
-  sabit sonuç: [T] = []
-  her i içinde baş..son { sonuç.ekle(liste[i]) }
-  sonuç
-}
+yerleşik işlev dilim<T>(liste: [T], baş: tam, son: tam) -> [T]
 
 işlev sil<T>(liste: [T], yer: tam) -> T {
   sabit silinen = liste[yer]

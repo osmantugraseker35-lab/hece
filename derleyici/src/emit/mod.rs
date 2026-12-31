@@ -30,12 +30,16 @@ pub enum Fault {
     FloatToInt = 6,
     NegativeSize = 7,
     NotACharacter = 8,
+    /// İki değer: baş ve son.
+    BadRange = 9,
+    /// İki değer: son ve uzunluk.
+    RangeTooLong = 10,
 }
 
 impl Fault {
     pub fn from_code(code: i32) -> Option<Fault> {
         use Fault::*;
-        [OutOfBounds, DivisionByZero, Overflow, EmptyList, Stop, FloatToInt, NegativeSize, NotACharacter]
+        [OutOfBounds, DivisionByZero, Overflow, EmptyList, Stop, FloatToInt, NegativeSize, NotACharacter, BadRange, RangeTooLong]
             .into_iter()
             .find(|fault| *fault as i32 == code)
     }
@@ -52,6 +56,8 @@ impl Fault {
             Fault::FloatToInt => "Bu kesir `tam` türüne çevrilemez.".into(),
             Fault::NegativeSize => format!("{a} uzunluğunda liste olmaz."),
             Fault::NotACharacter => format!("{a} bir harf kodu değil."),
+            Fault::BadRange => format!("{a} ile {b} arası kesilemez, baş sıfırdan küçük ya da sondan büyük olamaz."),
+            Fault::RangeTooLong => format!("{a}. yere kadar istendi, uzunluk {b}."),
         }
     }
 }
