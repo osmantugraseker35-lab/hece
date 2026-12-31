@@ -18,6 +18,7 @@
     <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1b332c" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23fff'/%3E%3Ctext x='3' y='23' font-family='sans-serif' font-size='22' font-weight='700'%3E%3Ctspan fill='%23c4342b'%3Eh%3C/tspan%3E%3Ctspan fill='%231d4bb5'%3Ec%3C/tspan%3E%3C/text%3E%3C/svg%3E" />
+    <script>try { const t = localStorage.getItem('hece-tema'); if (t === 'koyu' || t === 'acik') document.documentElement.dataset.tema = t; } catch {}</script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -27,6 +28,7 @@
       <nav>
         <a href="https://github.com/osmantugraseker35-lab/hece#dil">Dili öğren</a>
         <a href="https://github.com/osmantugraseker35-lab/hece">GitHub</a>
+        <button type="button" class="tema" data-anahtar="hece-tema" data-koyu="Koyu tema" data-acik="Açık tema" hidden></button>
       </nav>
     </header>
     <main>

@@ -1,48 +1,25 @@
 /* Açık görünüm çizgili defter, koyu görünüm kara tahta. */
 :root {
-  --page: #eef2f8;
-  --paper: #fcfdff;
-  --rule: #dce6f3;
-  --margin: #e0675d;
-  --edge: #c3cfdf;
-  --ink: #1b2742;
-  --pencil: #566279;
-  --he: #c4342b;
-  --ce: #1d4bb5;
-  --action: #1d4bb5;
-  --action-ink: #ffffff;
-  --wrong: #b3261e;
-  --keyword: #1d4bb5;
-  --text: #1f6b45;
-  --number: #9a4a00;
-  --type: #7b3494;
-  --select: #cfe0fb;
+  --page: light-dark(#eef2f8, #14261f);
+  --paper: light-dark(#fcfdff, #1b332c);
+  --rule: light-dark(#dce6f3, #254039);
+  --margin: light-dark(#e0675d, #a8655c);
+  --edge: light-dark(#c3cfdf, #3a574e);
+  --ink: light-dark(#1b2742, #edf1e6);
+  --pencil: light-dark(#566279, #a9bdb2);
+  --he: light-dark(#c4342b, #f3a5ae);
+  --ce: light-dark(#1d4bb5, #f0d67c);
+  --action: light-dark(#1d4bb5, #f0d67c);
+  --action-ink: light-dark(#ffffff, #1d2a14);
+  --wrong: light-dark(#b3261e, #ffb1a6);
+  --keyword: light-dark(#1d4bb5, #f0d67c);
+  --text: light-dark(#1f6b45, #f3a5ae);
+  --number: light-dark(#9a4a00, #9fd3ea);
+  --type: light-dark(#7b3494, #f2b88c);
+  --select: light-dark(#cfe0fb, #35574c);
   --code: 'Cascadia Code', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --line: 1.625rem;
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #14261f;
-    --paper: #1b332c;
-    --rule: #254039;
-    --margin: #a8655c;
-    --edge: #3a574e;
-    --ink: #edf1e6;
-    --pencil: #a9bdb2;
-    --he: #f3a5ae;
-    --ce: #f0d67c;
-    --action: #f0d67c;
-    --action-ink: #1d2a14;
-    --wrong: #ffb1a6;
-    --keyword: #f0d67c;
-    --text: #f3a5ae;
-    --number: #9fd3ea;
-    --type: #f2b88c;
-    --select: #35574c;
-    color-scheme: dark;
-  }
+  color-scheme: light dark;
 }
 
 * {
@@ -529,4 +506,36 @@ dialog.kayitlar {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
+}
+
+:root[data-tema='acik'] {
+  color-scheme: light;
+}
+
+:root[data-tema='koyu'] {
+  color-scheme: dark;
+}
+
+.tema {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 0;
+  padding: 0;
+}
+
+.tema[hidden] {
+  display: none;
+}
+
+/* Kâğıda her zaman açık renkler basılır. */
+@media print {
+  :root,
+  :root[data-tema] {
+    color-scheme: light;
+  }
 }

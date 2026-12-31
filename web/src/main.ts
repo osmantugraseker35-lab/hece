@@ -12,6 +12,7 @@ import wasmUrl from './hece.wasm?url';
 import { keeper } from './kayitlar.ts';
 import { colors, hece, indentation } from './language.ts';
 import { fromHash, toHash, type Program } from './share.ts';
+import './tema.ts';
 import type { Job, News } from './worker.ts';
 
 const find = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
