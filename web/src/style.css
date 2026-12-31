@@ -124,7 +124,6 @@ section {
 
 .bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
   min-height: 3.5rem;
@@ -162,8 +161,21 @@ select:hover {
   font-weight: 600;
 }
 
+.kaynak select {
+  min-width: 0;
+}
+
+#paylas,
+.sekmeler {
+  flex-shrink: 0;
+}
+
 #paylas {
   margin-left: auto;
+}
+
+#durum:empty {
+  display: none;
 }
 
 #durum {
@@ -199,6 +211,8 @@ textarea,
   font-family: var(--code);
   font-size: 0.9375rem;
   line-height: var(--line);
+  /* `>=` ve `->` klavyede yazıldığı gibi görünsün. */
+  font-variant-ligatures: none;
 }
 
 #duzenleyici {
@@ -431,6 +445,10 @@ pre:focus-visible {
   .girdi label,
   textarea {
     padding-inline: 1rem;
+  }
+
+  .sonuc .bar {
+    flex-wrap: wrap;
   }
 
   #durum {

@@ -1,0 +1,18 @@
+işlev elek(n: tam) -> tam {
+  sabit asal = liste(n + 1, doğru)
+  değişken adet = 0
+  her i içinde 2..=n {
+    eğer asal[i] {
+      adet += 1
+      değişken j = i * i
+      sürece j <= n {
+        asal[j] = yanlış
+        j += i
+      }
+    }
+  }
+  adet
+}
+sabit baş = zaman()
+sabit sonuç = elek(20000000)
+yaz("{sonuç} {yuvarla(zaman() - baş).tam()}")

@@ -1,0 +1,6 @@
+işlev fib(n: tam) -> tam {
+  eğer n < 2 { n } değilse { fib(n - 1) + fib(n - 2) }
+}
+sabit baş = zaman()
+sabit sonuç = fib(38)
+yaz("{sonuç} {yuvarla(zaman() - baş).tam()}")

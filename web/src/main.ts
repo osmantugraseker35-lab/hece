@@ -28,6 +28,8 @@ const compilerModule = WebAssembly.compileStreaming(fetch(wasmUrl));
 let compiler: Compiler;
 let worker: Worker | null = null;
 let checking: ReturnType<typeof setTimeout> | undefined;
+/** Açılışta yüklenen program kullanıcının değişikliği sayılmaz, kayıtlı olanı ezmez. */
+let opening = true;
 
 const editor = new EditorView({
   parent: find('duzenleyici'),
@@ -49,7 +51,7 @@ const editor = new EditorView({
       colors,
       EditorView.contentAttributes.of({ 'aria-label': 'Program metni', autocapitalize: 'off' }),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) changed();
+        if (update.docChanged && !opening) changed();
       }),
       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap, ...lintKeymap, indentWithTab]),
     ],
@@ -84,6 +86,8 @@ function load(program: Program): void {
 function changed(): void {
   clearTimeout(checking);
   checking = setTimeout(() => {
+    // Adres artık bu programı göstermiyor.
+    if (location.hash) window.history.replaceState(null, '', location.pathname);
     save();
     check();
   }, 300);
@@ -186,8 +190,7 @@ async function start(): Promise<void> {
       const { message, offset } = data.failure;
       describe({ message, at: offset === undefined ? undefined : compiler.position(text, offset) });
     }
-    const size = `${(result.wasm.length / 1024).toLocaleString('tr', { maximumFractionDigits: 1 })} KB`;
-    finish(`${size}, derleme ${milliseconds(compileTime)}, çalışma ${milliseconds(data.time)}`);
+    finish(data.failure ? 'Program durdu' : `derleme ${milliseconds(compileTime)}, çalışma ${milliseconds(data.time)}`);
   };
   const job: Job = { compiler: await compilerModule, wasm: result.wasm, input: input.value };
   current.postMessage(job);
@@ -198,7 +201,9 @@ function showCompiled(wasm: Uint8Array): void {
   const names = new Set(['ana', ...Array.from(source().matchAll(/işlev\s+([\p{L}_][\p{L}\p{N}_]*)/gu), (match) => match[1]!)]);
   const functions = compiler.wat(wasm).split(/^(?= {2}\(func )/m).slice(1);
   const own = functions.filter((text) => names.has(/\(@name "([^"]+)"\)|\$"?([\p{L}_][\p{L}\p{N}_]*)/u.exec(text)?.slice(1).find(Boolean) ?? ''));
-  compiled.textContent = own.map((text) => text.replace(/^ {2}/gm, '').replace(/\n(@custom|\(data|\(elem)[\s\S]*$/, '').trimEnd()).join('\n\n');
+  const size = (wasm.length / 1024).toLocaleString('tr', { maximumFractionDigits: 1 });
+  const code = own.map((text) => text.replace(/^ {2}/gm, '').replace(/\n(@custom|\(data|\(elem)[\s\S]*$/, '').trimEnd()).join('\n\n');
+  compiled.replaceChildren(line(`Modülün tamamı ${size} KB. Hazır işlevler gösterilmiyor.\n`, 'ipucu'), code);
 }
 
 function select(index: number): void {
@@ -243,7 +248,7 @@ shareButton.addEventListener('click', async () => {
   } catch {
     copied = false;
   }
-  shareButton.textContent = copied ? 'Kopyalandı' : 'Adres çubuğunda';
+  shareButton.textContent = copied ? 'Kopyalandı' : 'Adresi elle kopyala';
   setTimeout(() => (shareButton.textContent = 'Bağlantıyı kopyala'), 2000);
 });
 
@@ -258,6 +263,7 @@ if (same < 0) {
   picker.value = String(same);
 }
 load(first);
+opening = false;
 
 try {
   compiler = new Compiler(await WebAssembly.instantiate(await compilerModule, {}));

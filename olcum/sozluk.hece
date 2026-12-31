@@ -1,0 +1,15 @@
+işlev say(adet: tam) -> tam {
+  sabit s: Sözlük<tam, tam> = sözlük()
+  değişken x = 1
+  her _ içinde 0..adet {
+    x = x * 48271 % 2147483647
+    sabit k = x % 200000
+    s.koy(k, s.al(k).yoksa(0) + 1)
+  }
+  değişken en_çok = 0
+  her v içinde s.değerler() { en_çok = büyüğü(en_çok, v) }
+  s.uzunluk() * 1000 + en_çok
+}
+sabit baş = zaman()
+sabit sonuç = say(5000000)
+yaz("{sonuç} {yuvarla(zaman() - baş).tam()}")
