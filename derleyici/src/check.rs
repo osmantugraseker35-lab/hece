@@ -13,6 +13,8 @@ use crate::hir::*;
 
 const TYPE_NAMES: &[&str] = &["tam", "kesir", "mantık", "metin", "hiç"];
 
+const MAYBE_MISSING: &str = "Değer olmayabilir. `seç` ile bak ya da `.yoksa(...)` ile yedek ver.";
+
 #[derive(Clone, Copy)]
 enum TypeId {
     Struct(StructId),
@@ -54,6 +56,10 @@ struct Checker {
     levels: Vec<usize>,
     scopes: Vec<HashMap<Rc<str>, LocalId>>,
     frames: Vec<Frame>,
+    /// İşlev denetlenmeye başlarken bildirilmiş hata sayısı.
+    errors_before: usize,
+    /// Başka hatası olan işlevde belirsiz kalan türler ayrıca bildirilmez, çoğu o hatanın sonucudur.
+    broken: bool,
     /// Dosyanın üstündeki değişkenler, işlev içinden kullanılınca iyi bir ileti verebilmek için.
     top_names: Vec<Rc<str>>,
 }
@@ -254,8 +260,12 @@ impl Checker {
     fn unify(&mut self, a: &Type, b: &Type) -> bool {
         let (a, b) = (self.shallow(a), self.shallow(b));
         match (&a, &b) {
-            (Type::Error, _) | (_, Type::Error) => true,
             (Type::Var(x), Type::Var(y)) if x == y => true,
+            (Type::Var(index), Type::Error) | (Type::Error, Type::Var(index)) => {
+                self.vars[*index as usize] = Some(Type::Error);
+                true
+            }
+            (Type::Error, _) | (_, Type::Error) => true,
             (Type::Var(index), other) | (other, Type::Var(index)) => {
                 if self.contains(other, *index) {
                     return false;
@@ -315,8 +325,9 @@ impl Checker {
             (Type::Int, Type::Float) => error.hint("Tam sayıya çevirmek için `tam(...)` kullan, ondalık kısım atılır."),
             (Type::Text, _) if b != Type::Unit => error.hint("Metne çevirmek için `metin(...)` ya da \"{...}\" kullan."),
             (_, Type::Enum(id, args)) if &*self.program.enums[*id].name == "Seçenek" && self.unify(&args[0], wanted) => {
-                error.hint("Değer olmayabilir. `seç` ile bak ya da `.yoksa(...)` ile yedek ver.")
+                error.hint(MAYBE_MISSING)
             }
+            (_, Type::Unit) => error.hint("Değer vermesi gereken bloğun son satırı bir ifade olmalı, `eğer` ise `değilse` ile bitmeli."),
             _ => error,
         };
         self.errors.push(error);
@@ -325,6 +336,7 @@ impl Checker {
     // Gövdeler
 
     fn begin(&mut self, generics: Vec<Rc<str>>, result: Type) {
+        self.errors_before = self.errors.len();
         self.generics = generics;
         self.vars.clear();
         self.locals.clear();
@@ -993,6 +1005,7 @@ impl Checker {
             self.errors.push(match (left, right) {
                 (Type::Int, Type::Float) | (Type::Float, Type::Int) => error.hint("Tam sayıyı `kesir(...)` ile çevir."),
                 (Type::Text, _) | (_, Type::Text) if op == BinaryOp::Add => error.hint("Metnin içine değer koymak için \"{...}\" yaz."),
+                (Type::Enum(id, _), _) | (_, Type::Enum(id, _)) if &*self.program.enums[id].name == "Seçenek" => error.hint(MAYBE_MISSING),
                 _ => error,
             });
             return Type::Error;
@@ -1121,6 +1134,7 @@ impl Checker {
     // Son geçiş: bulunan türleri yerine yazar, belirsiz kalanı bildirir
 
     fn finish(&mut self, mut block: Block) -> Body {
+        self.broken = self.errors.len() > self.errors_before;
         self.finish_block(&mut block);
         let mut locals = std::mem::take(&mut self.locals);
         for local in &mut locals {
@@ -1139,7 +1153,9 @@ impl Checker {
                         Type::List(_) => "Boş listenin türünü yaz: değişken liste: [tam] = []",
                         _ => "Türünü yaz: sabit ad: tür = ...",
                     };
-                    self.errors.push(error.hint(hint));
+                    if !self.broken {
+                        self.errors.push(error.hint(hint));
+                    }
                     self.vars[index as usize] = Some(Type::Error);
                 }
                 Unfinished::Unit => self.error(span, "Bu ifadenin değeri yok, burada kullanılamaz."),

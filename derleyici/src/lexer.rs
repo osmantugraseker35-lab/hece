@@ -126,7 +126,7 @@ impl Lexer<'_> {
                 tokens.push(Token { kind: TokenKind::End, span: self.span(start), after_newline: true });
                 return tokens;
             };
-            if c.is_whitespace() || c == '\u{feff}' {
+            if (c.is_whitespace() && !(inside && c == '\n')) || c == '\u{feff}' {
                 self.at += c.len_utf8();
                 after_newline |= c == '\n';
                 continue;
@@ -135,7 +135,7 @@ impl Lexer<'_> {
                 self.eat_while(|c| c != '\n');
                 continue;
             }
-            if inside && c == '}' && braces == 0 {
+            if inside && (c == '\n' || (c == '}' && braces == 0)) {
                 tokens.push(Token { kind: TokenKind::End, span: self.span(start), after_newline: true });
                 return tokens;
             }
@@ -252,12 +252,16 @@ impl Lexer<'_> {
                     }
                 }
                 '{' => {
+                    let errors = self.errors.len();
                     let code = self.run(true);
-                    if self.peek() == Some('}') {
-                        self.at += 1;
-                    } else {
-                        self.error(at, "Metnin içindeki `{` kapanmamış.");
+                    if self.peek() != Some('}') {
+                        // İçeride açılmış görünen metinlerin hataları bunun sonucudur.
+                        self.errors.truncate(errors);
+                        let span = Span { end: self.base + at as u32 + 1, ..self.span(at) };
+                        self.errors.push(Diagnostic::new(span, "Metnin içindeki `{` kapanmamış.").hint("Ayracın kendisini yazmak için \\{ kullan."));
+                        break;
                     }
+                    self.at += 1;
                     if !current.is_empty() {
                         parts.push(Part::Text(std::mem::take(&mut current)));
                     }

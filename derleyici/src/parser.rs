@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use crate::ast::*;
-use crate::diagnostic::{Diagnostic, Span, closest};
+use crate::diagnostic::{Diagnostic, Span, closest, position};
 use crate::lexer::{Keyword, Part, Token, TokenKind, lex};
 
 /// Hata zaten listeye eklendi, çözümleme geri sarılıyor.
@@ -14,11 +14,15 @@ type Parsed<T> = Result<T, Failed>;
 const DEPTH_LIMIT: u32 = 200;
 
 pub fn parse(source: &str, base: u32) -> (Program, Vec<Diagnostic>) {
-    let (tokens, errors) = lex(source, base);
-    let mut parser = Parser { tokens, at: 0, parens: 0, depth: 0, errors };
+    let (tokens, mut errors) = lex(source, base);
+    let mut parser = Parser { tokens, at: 0, parens: 0, depth: 0, errors: Vec::new() };
     let program = parser.program();
-    parser.errors.sort_by_key(|error| error.span.start);
-    (program, parser.errors)
+    // Yanlış okunmuş bir simgenin satırındaki öbür hatalar çoğunlukla onun sonucudur.
+    let line = |error: &Diagnostic| position(source, error.span.start - base).0;
+    let broken: Vec<usize> = errors.iter().map(line).collect();
+    errors.extend(parser.errors.into_iter().filter(|error| !broken.contains(&line(error))));
+    errors.sort_by_key(|error| error.span.start);
+    (program, errors)
 }
 
 struct Parser {
@@ -135,6 +139,8 @@ impl Parser {
 
     /// Ayraçlar arasında virgülle ayrılmış öğeler. Sondaki virgül serbesttir.
     fn separated<T>(&mut self, close: &'static str, mut item: impl FnMut(&mut Self) -> Parsed<T>) -> Parsed<Vec<T>> {
+        let open = self.last_span();
+        let parens = self.parens;
         self.parens += 1;
         let mut items = Vec::new();
         let result = loop {
@@ -146,10 +152,13 @@ impl Parser {
                 Err(failed) => break Err(failed),
             }
             if !self.eat(",") && !self.is(close) {
+                if self.token().after_newline {
+                    break self.fail(Diagnostic::new(open, format!("Bu ayraç kapanmamış, `{close}` eksik.")));
+                }
                 break self.unexpected(&format!("`,` ya da `{close}`"));
             }
         };
-        self.parens -= 1;
+        self.parens = parens;
         result
     }
 
@@ -158,9 +167,10 @@ impl Parser {
             let error = Diagnostic::new(self.span(), "İfade çok fazla iç içe.");
             return self.fail(error);
         }
+        let depth = self.depth;
         self.depth += 1;
         let result = parse(self);
-        self.depth -= 1;
+        self.depth = depth;
         result
     }
 
@@ -201,6 +211,12 @@ impl Parser {
         if self.is("=") {
             let error = Diagnostic::new(self.span(), "`=` burada kullanılamaz.").hint("Karşılaştırma `==` ile yazılır.");
             return self.fail(error);
+        }
+        if let TokenKind::Name(name) = &self.tokens[self.at - 1].kind {
+            if matches!(self.token().kind, TokenKind::Name(_) | TokenKind::Int(_) | TokenKind::Float(_) | TokenKind::Text(_)) {
+                let error = Diagnostic::new(self.span(), "Satır sonu bekleniyordu.").hint(format!("İşlev parantezle çağrılır: {name}(...)"));
+                return self.fail(error);
+            }
         }
         self.unexpected("Satır sonu")
     }
@@ -564,9 +580,10 @@ impl Parser {
             let kind = if self.eat("(") {
                 ExprKind::Call { callee: Box::new(expr), args: self.separated(")", Self::expr)? }
             } else if self.eat("[") {
+                let parens = self.parens;
                 self.parens += 1;
                 let index = self.expr();
-                self.parens -= 1;
+                self.parens = parens;
                 let index = Box::new(index?);
                 self.expect("]")?;
                 ExprKind::Index { object: Box::new(expr), index }
@@ -616,9 +633,10 @@ impl Parser {
             }
             TokenKind::Symbol("(") => {
                 self.at += 1;
+                let parens = self.parens;
                 self.parens += 1;
                 let inner = self.expr();
-                self.parens -= 1;
+                self.parens = parens;
                 let inner = inner?;
                 self.expect(")")?;
                 return Ok(Expr { kind: inner.kind, span: span.to(self.last_span()) });
