@@ -1,0 +1,32 @@
+{
+  "name": "hece-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "hece için tarayıcıda deneme sayfası",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "wasm": "cargo build -p hece-tarayici --target wasm32-unknown-unknown --profile tarayici && node wasm.ts",
+    "dev": "vite",
+    "typecheck": "tsc",
+    "build": "vite build",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5"
+  }
+}

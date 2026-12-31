@@ -1,0 +1,447 @@
+/* Açık görünüm çizgili defter, koyu görünüm kara tahta. */
+:root {
+  --page: #eef2f8;
+  --paper: #fcfdff;
+  --rule: #dce6f3;
+  --margin: #e0675d;
+  --edge: #c3cfdf;
+  --ink: #1b2742;
+  --pencil: #566279;
+  --he: #c4342b;
+  --ce: #1d4bb5;
+  --action: #1d4bb5;
+  --action-ink: #ffffff;
+  --wrong: #b3261e;
+  --keyword: #1d4bb5;
+  --text: #1f6b45;
+  --number: #9a4a00;
+  --type: #7b3494;
+  --select: #cfe0fb;
+  --code: 'Cascadia Code', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --line: 1.625rem;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14261f;
+    --paper: #1b332c;
+    --rule: #254039;
+    --margin: #a8655c;
+    --edge: #3a574e;
+    --ink: #edf1e6;
+    --pencil: #a9bdb2;
+    --he: #f3a5ae;
+    --ce: #f0d67c;
+    --action: #f0d67c;
+    --action-ink: #1d2a14;
+    --wrong: #ffb1a6;
+    --keyword: #f0d67c;
+    --text: #f3a5ae;
+    --number: #9fd3ea;
+    --type: #f2b88c;
+    --select: #35574c;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.5 'Segoe UI', system-ui, sans-serif;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 1.25rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+h1 span:first-child {
+  color: var(--he);
+}
+
+h1 span:last-child {
+  color: var(--ce);
+}
+
+header p {
+  margin: 0;
+  color: var(--pencil);
+}
+
+nav {
+  display: flex;
+  gap: 1.25rem;
+  margin-left: auto;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  border-top: 1px solid var(--edge);
+}
+
+section {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sonuc {
+  border-left: 1px solid var(--edge);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--edge);
+}
+
+button,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select {
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+button:hover,
+select:hover {
+  border-color: var(--pencil);
+}
+
+.asil {
+  min-width: 6.5rem;
+  border-color: transparent;
+  background: var(--action);
+  color: var(--action-ink);
+  font-weight: 600;
+}
+
+#paylas {
+  margin-left: auto;
+}
+
+#durum {
+  color: var(--pencil);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sekmeler {
+  display: flex;
+  margin-left: auto;
+  align-self: stretch;
+  margin-block: -0.5rem;
+}
+
+.sekmeler button {
+  min-height: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--pencil);
+}
+
+.sekmeler button[aria-selected='true'] {
+  border-bottom-color: var(--he);
+  color: var(--ink);
+}
+
+pre,
+textarea,
+.cm-editor .cm-scroller {
+  font-family: var(--code);
+  font-size: 0.9375rem;
+  line-height: var(--line);
+}
+
+#duzenleyici {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.cm-editor {
+  flex: 1;
+  min-width: 0;
+  background: var(--paper);
+}
+
+.cm-editor.cm-focused {
+  outline: none;
+}
+
+.cm-editor .cm-content {
+  padding: 0;
+  caret-color: var(--ink);
+  background: repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line));
+}
+
+.cm-editor .cm-line {
+  padding: 0 1rem 0 0.75rem;
+}
+
+.cm-editor .cm-gutters {
+  border-right: 1px solid var(--margin);
+  background: var(--paper);
+  color: var(--pencil);
+}
+
+.cm-editor .cm-lineNumbers .cm-gutterElement {
+  min-width: 3rem;
+  padding: 0 0.75rem 0 0.5rem;
+}
+
+.cm-editor .cm-activeLineGutter {
+  background: none;
+  color: var(--ink);
+}
+
+.cm-editor .cm-cursor {
+  border-left: 2px solid var(--ink);
+}
+
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: var(--select);
+}
+
+.cm-editor .cm-matchingBracket,
+.cm-editor.cm-focused .cm-matchingBracket {
+  background: var(--select);
+}
+
+/* Öğretmenin kırmızı kalemi */
+.cm-editor .cm-lintRange-error {
+  background: none;
+  text-decoration: underline wavy var(--wrong) 1.5px;
+  text-underline-offset: 4px;
+}
+
+.cm-editor .cm-tooltip {
+  max-width: min(32rem, 90vw);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.cm-editor .cm-diagnostic {
+  padding: 0.375rem 0.75rem;
+  border-left: 0;
+  font: 0.9375rem/1.5 'Segoe UI', system-ui, sans-serif;
+  white-space: pre-line;
+}
+
+.cm-editor .cm-tooltip-autocomplete > ul {
+  font-family: var(--code);
+}
+
+.cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--action);
+  color: var(--action-ink);
+}
+
+.c-keyword {
+  color: var(--keyword);
+  font-weight: 600;
+}
+
+.c-text {
+  color: var(--text);
+}
+
+.c-number {
+  color: var(--number);
+}
+
+.c-comment {
+  color: var(--pencil);
+}
+
+.c-type {
+  color: var(--type);
+}
+
+.c-hole {
+  color: var(--he);
+  font-weight: 600;
+}
+
+pre {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  overflow: auto;
+  background: var(--paper);
+  tab-size: 2;
+}
+
+pre .hata {
+  color: var(--wrong);
+}
+
+pre .hata button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+pre .ipucu {
+  color: var(--pencil);
+}
+
+.girdi {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--edge);
+}
+
+.girdi label {
+  padding: 0.5rem 1.25rem;
+}
+
+.girdi label span {
+  color: var(--pencil);
+}
+
+.girdi code {
+  font-family: var(--code);
+  font-size: 0.875em;
+}
+
+textarea {
+  width: 100%;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  background: var(--paper);
+  resize: vertical;
+}
+
+textarea:focus-visible,
+pre:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (min-width: 801px) {
+  body {
+    height: 100dvh;
+  }
+}
+
+@media (max-width: 800px) {
+  header,
+  .bar {
+    padding-inline: 1rem;
+  }
+
+  header p {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  main {
+    display: block;
+  }
+
+  .sonuc {
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+  }
+
+  #duzenleyici {
+    height: 55dvh;
+  }
+
+  .kaynak .bar label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .cm-editor .cm-lineNumbers .cm-gutterElement {
+    min-width: 2.25rem;
+    padding: 0 0.5rem 0 0.25rem;
+  }
+
+  pre {
+    min-height: 12rem;
+    max-height: 60dvh;
+    padding-inline: 1rem;
+  }
+
+  /* iOS küçük yazılı alana dokununca sayfayı büyütür. */
+  textarea,
+  .cm-editor .cm-scroller {
+    font-size: 1rem;
+  }
+
+  .girdi label,
+  textarea {
+    padding-inline: 1rem;
+  }
+
+  #durum {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  select {
+    min-height: 2.75rem;
+  }
+}

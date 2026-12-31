@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>hece: Türkçe programlama dili</title>
+    <meta name="description" content="Sözdizimi Türkçe, türleri denetlenen, WebAssembly'ye derlenen küçük bir programlama dili. Tarayıcıda dene." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b332c" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23fff'/%3E%3Ctext x='3' y='23' font-family='sans-serif' font-size='22' font-weight='700'%3E%3Ctspan fill='%23c4342b'%3Eh%3C/tspan%3E%3Ctspan fill='%231d4bb5'%3Ec%3C/tspan%3E%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1 aria-label="hece"><span>he</span><span>ce</span></h1>
+      <p>Türkçe yazılan, WebAssembly'ye derlenen programlama dili</p>
+      <nav>
+        <a href="https://github.com/osmantugraseker35-lab/hece#dil">Dili öğren</a>
+        <a href="https://github.com/osmantugraseker35-lab/hece">GitHub</a>
+      </nav>
+    </header>
+    <main>
+      <section class="kaynak" aria-label="Program">
+        <div class="bar">
+          <label for="ornek">Örnek</label>
+          <select id="ornek"></select>
+          <button id="paylas" type="button">Bağlantıyı kopyala</button>
+        </div>
+        <div id="duzenleyici"></div>
+      </section>
+      <section class="sonuc" aria-label="Sonuç">
+        <div class="bar">
+          <button id="calistir" type="button" class="asil" aria-keyshortcuts="Control+Enter">Çalıştır</button>
+          <span id="durum" role="status"></span>
+          <div class="sekmeler" role="tablist" aria-label="Görünüm">
+            <button type="button" role="tab" id="sekme-cikti" aria-controls="cikti" aria-selected="true">Çıktı</button>
+            <button type="button" role="tab" id="sekme-derlenmis" aria-controls="derlenmis" aria-selected="false" tabindex="-1">Derlenmiş hâli</button>
+          </div>
+        </div>
+        <pre id="cikti" role="tabpanel" aria-labelledby="sekme-cikti" tabindex="0"></pre>
+        <pre id="derlenmis" role="tabpanel" aria-labelledby="sekme-derlenmis" tabindex="0" hidden></pre>
+        <div class="girdi">
+          <label for="girdi">Girdi <span>(<code>oku()</code> satır satır buradan okur)</span></label>
+          <textarea id="girdi" rows="4" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        </div>
+      </section>
+    </main>
+    <noscript>Bu sayfa derleyiciyi tarayıcında çalıştırır, JavaScript açık olmalı.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
