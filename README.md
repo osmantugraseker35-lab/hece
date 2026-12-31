@@ -1,24 +1,193 @@
 # Turkish Lang
 
-[Türkçe](#türkçe-hece)
+A small programming language with Turkish syntax that compiles to WebAssembly.
 
-hece ("syllable") is a small statically typed language with Turkish syntax. The compiler is written in Rust and emits WebAssembly GC; it runs on the command line through wasmtime and, compiled to WebAssembly itself, in the [playground](https://osmantugraseker35-lab.github.io/turkish-lang/). It has generics by monomorphisation, sum types with exhaustiveness checking, closures, local type inference, overflow-checked integers and Turkish-aware text functions. The code generator is tested by running random well-typed programs through both the compiled module and a reference interpreter and comparing the results.
+**[Open in the browser](https://osmantugraseker35-lab.github.io/turkish-lang/?lang=en)** · **[Download for Windows](https://github.com/osmantugraseker35-lab/turkish-lang/releases/latest/download/turkish-lang.exe)**
 
-Error messages are Turkish on the command line; `--lang en` prints them in English. The playground follows the language you choose.
+English · [Türkçe](#türkçe-hece)
+
+![Turkish Lang](docs/screenshot-en.webp)
+
+It is a small programming language with Turkish syntax whose types are checked at compile time. The compiler is written in Rust and emits WebAssembly with garbage collection (WasmGC). The same compiler runs on the command line and in the browser. In Turkish the language is called hece ("syllable"), and that is the name of the command.
+
+The keywords are Turkish: `işlev` function, `seç` match, `çeşit` sum type, `yapı` struct, `yaz` print.
+
+```
+çeşit Şekil {
+  Daire(kesir)
+  Dikdörtgen(kesir, kesir)
+}
+
+işlev alan(ş: Şekil) -> kesir {
+  seç ş {
+    Daire(r) -> 3.14159 * r * r
+    Dikdörtgen(en, boy) -> en * boy
+  }
+}
+
+sabit şekiller = [Daire(1), Dikdörtgen(2, 3.5)]
+yaz(şekiller.eşle(alan))
+```
+
+If you forget a variant in `seç`, the program does not compile and tells you which one is missing (the message below is the Turkish one; it reads "there is an uncovered case"):
+
+```
+hata: Karşılanmayan durum var: `Kutu(_, Var(yanlış))`
+ --> deneme.hece:4:7
+  |
+4 |   seç ş {
+  |       ^
+  = `Kutu(_, Var(yanlış)) -> ...` ya da `_ -> ...` ekle.
+```
 
 ## Download
 
+For Windows: [turkish-lang.exe](https://github.com/osmantugraseker35-lab/turkish-lang/releases/latest/download/turkish-lang.exe). Download and double-click; no installation. It is the same page as the browser demo.
+
+It is unsigned, so Windows warns on first launch: "More info", then "Run anyway". It needs WebView2, which Windows 11 includes, and checks GitHub for a new version once at each launch.
+
 If you use the old `hece.exe`, it cannot update itself: download `turkish-lang.exe` once by hand. Your saved data stays.
 
-[turkish-lang.exe](https://github.com/osmantugraseker35-lab/turkish-lang/releases/latest/download/turkish-lang.exe) for Windows runs the same page as the browser demo, no installation. It is unsigned, so Windows warns on first launch: "More info", then "Run anyway". It needs WebView2, which Windows 11 includes, and checks GitHub for an update once at each launch.
+## Installation
 
-## Türkçe: hece
+Needs Rust 1.98 or newer.
+
+```
+cargo install --git https://github.com/osmantugraseker35-lab/turkish-lang hece
+```
+
+```
+hece dosya.hece                 run it
+hece denetle dosya.hece         only show errors
+hece derle dosya.hece -o x.wasm write the module
+hece wat dosya.hece             readable form of the module
+```
+
+Error messages are Turkish; `--lang en` prints them in English. The playground follows the language you choose.
+
+## The language
+
+`sabit` does not change, `değişken` does. Types are inferred in most places and written for function parameters and results.
+
+| Type | Example | |
+|---|---|---|
+| `tam` | `42`, `1_000_000` | 64-bit integer, the program stops on overflow |
+| `kesir` | `3.14`, `1e9` | 64-bit floating point |
+| `metin` | `"toplam {a + b}"` | text; any expression can go inside `{}` |
+| `mantık` | `doğru`, `yanlış` | true, false; `ve` and, `veya` or, `değil` not |
+| `[T]` | `[1, 2, 3]` | growable list |
+| `Sözlük<K, V>` | `sözlük()` | map that keeps insertion order |
+| `Seçenek<T>` | `Var(3)`, `Yok` | optional value; there is no null |
+| `(A) -> B` | `x -> x * 2` | functions are values too |
+
+```
+yapı Kitap { ad: metin, sayfa: tam }
+
+işlev en_uzun(raf: [Kitap]) -> Seçenek<Kitap> {
+  raf.sırala((a, b) -> a.sayfa > b.sayfa).ilk()
+}
+
+sabit raf = [Kitap(ad: "Çalıkuşu", sayfa: 544), Kitap(ad: "İnce Memed", sayfa: 436)]
+
+seç raf.en_uzun() {
+  Var(k) -> yaz(k.ad)
+  Yok -> yaz("raf boş")
+}
+
+her k içinde raf {
+  eğer k.sayfa < 500 { atla }
+  yaz("{k.ad} kalın")
+}
+
+işlev ikinci<T>(liste: [T]) -> Seçenek<T> {
+  eğer liste.uzunluk() > 1 { Var(liste[1]) } değilse { Yok }
+}
+```
+
+- `x.f(y)` and `f(x, y)` are the same call, for your own functions too.
+- `eğer` (if), `seç` and `{ ... }` give a value. The last line of a function is its result; `dön` returns early.
+- `her i içinde 0..10` and `0..=10` (for), `sürece condition { }` (while), `kır` (break), `atla` (continue).
+- `==` compares contents for lists, structs, variants and maps.
+- `<` on text follows the Turkish alphabet: ç comes after c; ı before i. `büyük_harf` (upper) and `küçük_harf` (lower) know the difference between ı/I and i/İ.
+- Statements at the top of the file are the main program. Functions do not see the variables there.
+
+Most built-in functions are written in the language itself: [hazir.hece](derleyici/src/hazir.hece). Longer programs are in [ornekler](ornekler): syllabification, an expression parser, N queens, Game of Life, Mandelbrot.
+
+## How it works
+
+```
+source → lexer → parser → check + coverage → emit → .wasm
+```
+
+- **Types** are found by unification and the expected type is carried inward; that is why `sabit x: kesir = 1` and `liste.eşle(x -> ...)` need no extra annotation.
+- **Generic functions** are compiled separately for each type they are used with. `[tam]` is a plain `i64` array, not boxed.
+- **The `seç` check** uses Maranget's method: it gives an example of the missing case and the arms that can never be reached.
+- **Memory** is the host's. Structs, lists and capturing functions are WasmGC objects and there is no garbage collector inside the module; the syllabification example is 4 KB.
+- **Run-time errors** (out of bounds, division by zero, overflow) are reported with the source line. An error inside a built-in appears on the line that called it.
+- **In the browser** the compiler itself is WebAssembly (240 KB, gzip). The program runs in a separate worker, so an endless loop does not freeze the page.
+
+## Tests
+
+The compiler is tested mostly with random programs. A generator writes well-typed programs; each is both compiled to WebAssembly and run, and executed by a plain interpreter written for the tests. Their output and stopping error must be the same. 400 programs are tried locally and 2,000 new ones on each CI run.
+
+The interpreter reads the same checked tree, so it cannot see mistakes in the parser or type checker. For those there are programs with hand-written expected output, error message tests and broken source cases. The examples also run in Node with the code the page uses and must give the same output as the command line.
+
+```
+cargo test
+TOHUM=5000 TOHUM_BASI=100000 cargo test -p hece --test fark
+```
+
+## Speed
+
+Shortest of five runs, in milliseconds, without startup and compile time. i5-11400F, Windows 11, Node 26.15, Python 3.14. Sources are in [olcum](olcum).
+
+| | hece (wasmtime) | hece (V8) | Rust | JavaScript | Python |
+|---|--:|--:|--:|--:|--:|
+| `fib(38)` | 226 | 136 | 85 | 334 | 4689 |
+| primes up to 20 million | 178 | 232 | 118 | 332 | 1919 |
+| 5 million inserts into a map | 511 | 416 | 81 | 315 | 1518 |
+
+hece checks overflow on every integer operation; Rust in this build does not. The map is written in the language itself, so it is slower than JavaScript's built-in `Map`.
+
+## Limits
+
+- One file; no modules or packages.
+- No file, network or date functions. A program talks only through `oku()` (read) and `yaz()`.
+- Structures that form a cycle (such as a list containing itself) go on forever in `==` and `yaz`, and the program stops with a recursion error.
+- Recursion depth depends on the host; it is shallower in the browser than on the command line.
+- A "letter" in text is a Unicode code point; letters with combining marks and some emoji count as several.
+- Needs WasmGC: Chrome 119, Firefox 120, Safari 18.2 or newer.
+
+## Development
+
+```
+cargo run -p hece -- ornekler/hecele.hece
+
+cd web
+npm install
+npm run wasm     # the wasm32-unknown-unknown target must be installed
+npm run dev
+```
+
+`derleyici/` is the language, `komut/` the command line, `tarayici/` the browser side of the compiler, `web/` the page.
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+# Türkçe: hece
+
+Sözdizimi Türkçe olan, WebAssembly'ye derlenen küçük bir programlama dili.
+
+**[Tarayıcıda aç](https://osmantugraseker35-lab.github.io/turkish-lang/?lang=tr)** · **[Windows için indir](https://github.com/osmantugraseker35-lab/turkish-lang/releases/latest/download/turkish-lang.exe)**
+
+[English](#turkish-lang) · Türkçe
+
+![Turkish Lang, Türkçe arayüz](docs/screenshot-tr.webp)
 
 Sözdizimi Türkçe olan, türleri derlenirken denetlenen küçük bir programlama dili. Derleyicisi Rust ile yazıldı, çıktısı çöp toplayıcılı WebAssembly (WasmGC). Aynı derleyici hem komut satırında hem tarayıcıda çalışır.
-
-**[Tarayıcıda dene](https://osmantugraseker35-lab.github.io/turkish-lang/)**
-
-![Deneme sayfası](docs/deney.jpg)
 
 ```
 çeşit Şekil {
