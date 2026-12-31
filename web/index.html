@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>hece: Türkçe programlama dili</title>
+    <title>Turkish Lang</title>
     <meta name="description" content="Sözdizimi Türkçe, türleri denetlenen, WebAssembly'ye derlenen küçük bir programlama dili. Tarayıcıda dene." />
     <link rel="canonical" href="https://osmantugraseker35-lab.github.io/hece/" />
     <meta property="og:type" content="website" />
@@ -59,5 +59,64 @@
     </main>
     <noscript>Bu sayfa derleyiciyi tarayıcında çalıştırır, JavaScript açık olmalı.</noscript>
     <script type="module" src="/src/main.ts"></script>
-  </body>
+  <script>
+(() => {
+    const key = 'turkish-lang:language';
+    const url = new URL(location.href);
+    const requested = url.searchParams.get('lang');
+    let saved;
+    try { saved = localStorage.getItem(key); } catch {}
+    const lang = (requested === 'en' || requested === 'tr' ? requested : saved) === 'tr' ? 'tr' : 'en';
+    document.documentElement.lang = lang;
+    const labels = {
+  "hece: Türkçe programlama dili": "Turkish Lang",
+  "he": "Turkish ",
+  "ce": "Lang",
+  "Türkçe yazılan, WebAssembly'ye derlenen programlama dili": "A programming language written in Turkish and compiled to WebAssembly",
+  "Dili öğren": "Learn the language",
+  "Örnek": "Example",
+  "Bağlantıyı kopyala": "Copy link",
+  "Çalıştır": "Run",
+  "Çıktı": "Output",
+  "Derlenmiş hâli": "Compiled code",
+  "Girdi": "Input",
+  "satır satır buradan okur)": "reads one line at a time)",
+  "Bu sayfa derleyiciyi tarayıcında çalıştırır, JavaScript açık olmalı.": "Enable JavaScript to run the compiler in your browser.",
+  "Görünüm": "View",
+  "Sonuç": "Result",
+  "Koyu tema": "Dark theme",
+  "Açık tema": "Light theme"
+};
+    if (lang === 'en') {
+      const translate = value => {
+        const text = value.trim();
+        return Object.hasOwn(labels, text) ? value.replace(text, () => labels[text]) : value;
+      };
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.parentElement.closest('script,style,pre,code,textarea,[contenteditable]')) node.data = translate(node.data);
+      }
+      for (const attr of ['aria-label','title','placeholder','data-koyu','data-acik']) {
+        for (const el of document.querySelectorAll('[' + attr + ']')) el.setAttribute(attr, translate(el.getAttribute(attr)));
+      }
+    }
+    const theme = document.querySelector('#tema, button.tema, #theme');
+    if (!theme) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = theme.classList.contains('plain') ? 'plain' : 'language-switch';
+    button.textContent = lang === 'en' ? 'Türkçe' : 'English';
+    button.lang = lang === 'en' ? 'tr' : 'en';
+    button.onclick = () => {
+      const next = button.lang;
+      try { localStorage.setItem(key, next); } catch {}
+      const current = new URL(location.href);
+      current.searchParams.set('lang', next);
+      location.assign(current.href);
+    };
+    theme.before(button);
+  })();
+</script>
+</body>
 </html>

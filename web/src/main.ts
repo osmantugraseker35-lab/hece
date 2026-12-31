@@ -155,7 +155,7 @@ function describe(problem: { message: string; hint?: string | undefined; at?: nu
 function finish(text: string): void {
   worker?.terminate();
   worker = null;
-  runButton.textContent = 'Çalıştır';
+  runButton.textContent = (document.documentElement.lang === "en" ? "Run" : 'Çalıştır');
   status.textContent = text;
 }
 
@@ -181,7 +181,7 @@ async function start(): Promise<void> {
     describe({ message: "Bu tarayıcı WebAssembly'nin çöp toplayıcısını desteklemiyor. Chrome 119, Firefox 120, Safari 18.2 ve sonrası gerekir." });
     return;
   }
-  status.textContent = 'Çalışıyor';
+  status.textContent = (document.documentElement.lang === "en" ? "Running" : 'Çalışıyor');
   runButton.textContent = 'Durdur';
   const current = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   worker = current;
@@ -227,7 +227,7 @@ function select(index: number): void {
 function openCompiled(): void {
   select(1);
   compiled.textContent = '';
-  if (compiler && !check()) compiled.textContent = 'Program hatalı, önce onu düzelt.';
+  if (compiler && !check()) compiled.textContent = (document.documentElement.lang === "en" ? "Fix the program errors first." : 'Program hatalı, önce onu düzelt.');
 }
 
 tabs[0]!.addEventListener('click', () => select(0));
@@ -291,15 +291,15 @@ shareButton.addEventListener('click', async () => {
   } catch {
     copied = false;
   }
-  shareButton.textContent = copied ? 'Kopyalandı' : 'Adresi elle kopyala';
-  setTimeout(() => (shareButton.textContent = 'Bağlantıyı kopyala'), 2000);
+  shareButton.textContent = copied ? (document.documentElement.lang === "en" ? "Copied" : 'Kopyalandı') : 'Adresi elle kopyala';
+  setTimeout(() => (shareButton.textContent = (document.documentElement.lang === "en" ? "Copy link" : 'Bağlantıyı kopyala')), 2000);
 });
 
 const shared = await fromHash(location.hash);
 const first = shared ?? saved() ?? examples[0]!;
 const same = examples.findIndex((example) => example.source === first.source);
 if (same < 0) {
-  name(shared ? 'Paylaşılan program' : 'Son yazdığın');
+  name(shared ? (document.documentElement.lang === "en" ? "Shared program" : 'Paylaşılan program') : (document.documentElement.lang === "en" ? "Last edited" : 'Son yazdığın'));
 } else {
   shown = picker.value = String(same);
 }

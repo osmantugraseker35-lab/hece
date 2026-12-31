@@ -1,2 +1,2 @@
-hece
+Turkish Lang
 ../web/dist
