@@ -1,0 +1,23 @@
+// Mandelbrot kümesi. Harf ne kadar koyuysa nokta o kadar geç kaçar.
+
+sabit tonlar = " .:-=+*#%@"
+sabit sınır = 200
+
+her satır içinde 0..24 {
+  sabit y = kesir(satır) / 23 * 2.4 - 1.2
+  değişken sıra = ""
+  her sütun içinde 0..72 {
+    sabit x = kesir(sütun) / 71 * 3.2 - 2.3
+    değişken a = 0.0
+    değişken b = 0.0
+    değişken adım = 0
+    sürece adım < sınır ve a * a + b * b < 4 {
+      sabit yeni = a * a - b * b + x
+      b = 2 * a * b + y
+      a = yeni
+      adım += 1
+    }
+    sıra += tonlar[eğer adım == sınır { 9 } değilse { adım % 9 }]
+  }
+  yaz(sıra)
+}

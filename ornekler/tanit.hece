@@ -1,0 +1,40 @@
+// Dilin kısa turu. Değişen değer `değişken`, değişmeyen `sabit` ile tanımlanır.
+
+sabit ad = "dünya"
+yaz("Merhaba {ad}!")
+
+// Türler yazılmasa da bellidir. Tam sayı taşarsa program durur, yanlış sonuç vermez.
+değişken toplam = 0
+her i içinde 1..=100 { toplam += i }
+yaz("1'den 100'e toplam: {toplam}")
+
+// `eğer` bir değerdir.
+yaz(eğer toplam % 2 == 0 { "çift" } değilse { "tek" })
+
+// İşlevin son satırı sonucudur. x.f(y) ile f(x, y) aynı çağrıdır.
+işlev kere(a: tam, b: tam) -> tam { a * b }
+yaz(6.kere(7))
+
+// Listeler ve adsız işlevler
+sabit kareler = [1, 2, 3, 4].eşle(x -> x * x).süz(x -> x > 1)
+yaz("{kareler}, en sonda {kareler.son()}")
+
+// Olmayabilen değere bakmadan kullanamazsın.
+seç "40a".tam() {
+  Var(n) -> yaz(n + 2)
+  Yok -> yaz("\"40a\" sayı değil")
+}
+
+yapı Kitap { ad: metin, sayfa: tam }
+
+sabit raf = [
+  Kitap(ad: "Tutunamayanlar", sayfa: 724),
+  Kitap(ad: "Çalıkuşu", sayfa: 544),
+  Kitap(ad: "Ince Memed", sayfa: 436),
+]
+raf[2].ad = "İnce Memed"
+
+// Metinler Türk alfabesine göre sıralanır.
+her k içinde raf.sırala((a, b) -> a.ad < b.ad) {
+  yaz("{k.ad}, {k.sayfa} sayfa")
+}

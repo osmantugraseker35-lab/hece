@@ -1,0 +1,110 @@
+// Girdideki her satırı işlem olarak okuyup hesaplar: 2 * (3 + 4)
+
+çeşit İfade {
+  Sayı(kesir)
+  İşlem(İfade, metin, İfade)
+  Eksi(İfade)
+}
+
+çeşit Sonuç<T> {
+  Tamam(T)
+  Hata(metin)
+}
+
+yapı Okuyucu { parçalar: [metin], yer: tam }
+
+işlev rakam_mı(harf: metin) -> mantık { "0123456789.".içerir(harf) }
+
+işlev parçala(satır: metin) -> [metin] {
+  sabit parçalar: [metin] = []
+  değişken i = 0
+  sürece i < satır.uzunluk() {
+    sabit baş = i
+    i += 1
+    eğer rakam_mı(satır[baş]) {
+      sürece i < satır.uzunluk() ve rakam_mı(satır[i]) { i += 1 }
+    }
+    eğer satır[baş] != " " { parçalar.ekle(satır.dilim(baş, i)) }
+  }
+  parçalar
+}
+
+işlev bak(o: Okuyucu) -> metin {
+  eğer o.yer < o.parçalar.uzunluk() { o.parçalar[o.yer] } değilse { "" }
+}
+
+işlev al(o: Okuyucu) -> metin {
+  sabit parça = o.bak()
+  o.yer += 1
+  parça
+}
+
+işlev önceliği(işaret: metin) -> tam {
+  seç işaret {
+    "+" -> 1
+    "-" -> 1
+    "*" -> 2
+    "/" -> 2
+    _ -> 0
+  }
+}
+
+işlev terim(o: Okuyucu) -> Sonuç<İfade> {
+  sabit parça = o.al()
+  eğer parça == "-" {
+    dön seç o.terim() {
+      Tamam(iç) -> Tamam(Eksi(iç))
+      Hata(neden) -> Hata(neden)
+    }
+  }
+  eğer parça == "(" {
+    sabit iç = o.ifade(1)
+    dön eğer o.al() == ")" { iç } değilse { Hata("parantez kapanmamış") }
+  }
+  seç parça.kesir() {
+    Var(x) -> Tamam(Sayı(x))
+    Yok -> Hata(eğer parça.boş_mu() { "işlem yarım kalmış" } değilse { "`{parça}` beklenmiyordu" })
+  }
+}
+
+işlev ifade(o: Okuyucu, en_az: tam) -> Sonuç<İfade> {
+  değişken sol = o.terim()
+  sürece o.bak().önceliği() >= en_az {
+    sabit işaret = o.al()
+    sabit sağ = o.ifade(işaret.önceliği() + 1)
+    sol = seç sol {
+      Hata(neden) -> Hata(neden)
+      Tamam(a) -> seç sağ {
+        Hata(neden) -> Hata(neden)
+        Tamam(b) -> Tamam(İşlem(a, işaret, b))
+      }
+    }
+  }
+  sol
+}
+
+işlev hesapla(i: İfade) -> kesir {
+  seç i {
+    Sayı(x) -> x
+    Eksi(iç) -> -iç.hesapla()
+    İşlem(a, "+", b) -> a.hesapla() + b.hesapla()
+    İşlem(a, "-", b) -> a.hesapla() - b.hesapla()
+    İşlem(a, "*", b) -> a.hesapla() * b.hesapla()
+    İşlem(a, _, b) -> a.hesapla() / b.hesapla()
+  }
+}
+
+işlev değerlendir(satır: metin) -> metin {
+  sabit o = Okuyucu(parçalar: satır.parçala(), yer: 0)
+  seç o.ifade(1) {
+    Hata(neden) -> neden
+    Tamam(i) -> eğer o.bak().boş_mu() { "{i.hesapla()}" } değilse { "`{o.bak()}` fazladan" }
+  }
+}
+
+sürece doğru {
+  seç oku() {
+    Yok -> kır
+    Var(satır) -> yaz("{satır} = {satır.değerlendir()}")
+  }
+}

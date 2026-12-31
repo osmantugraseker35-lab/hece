@@ -1121,6 +1121,9 @@ impl Checker {
                 (None, Some(wanted)) => wanted.clone(),
                 (None, None) => self.fresh(),
             };
+            if &*name.text != "_" && self.scopes.last().unwrap().contains_key(&name.text) {
+                self.error(name.span, format!("`{}` parametresi iki kez yazılmış.", name.text));
+            }
             types.push(ty.clone());
             ids.push(self.declare(name, ty, false));
         }

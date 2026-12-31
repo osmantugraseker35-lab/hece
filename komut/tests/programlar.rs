@@ -2,6 +2,7 @@
 
 mod ortak;
 
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use calistirici::Runner;
@@ -113,6 +114,7 @@ fn yakalanan_degiskenler() {
         "işlev sayaç() -> () -> tam {\n  değişken n = 0\n  () -> {\n    n += 1\n    n\n  }\n}\nsabit a = sayaç()\nsabit b = sayaç()\na()\na()\nyaz(a() * 10 + b())",
         "31",
     );
+    prints("değişken n = 0\nsabit f = (_: tam, _: metin) -> { n += 1 }\nher _ içinde 0..3 { f(1, \"\") }\nyaz(n)", "3");
     // Her dönüşün değişkeni ayrıdır.
     prints("sabit l: [() -> tam] = []\nher i içinde 0..3 { l.ekle(() -> i * i) }\nyaz(l.eşle(f -> f()))", "[0, 1, 4]");
 }
@@ -163,10 +165,21 @@ fn birakilan_bellek_geri_gelir() {
     prints("değişken t = 0\nher i içinde 0..400 {\n  sabit l = liste(1000000, i)\n  t += l[5]\n}\nyaz(t)", "79800");
 }
 
+/// `ornekler/ad.hece`, varsa girdisi `ad.girdi`, beklenen çıktısı `ad.cikti`.
 #[test]
 fn ornekler() {
-    let shapes = include_str!("../../ornekler/sekiller.hece");
-    prints(shapes, "Daire(1.0) alanı 3.14159\nDikdörtgen(2.0, 3.5) alanı 7.0\nNokta alanı 0.0\nToplam: 10.14159");
-    let words = include_str!("../../ornekler/kelimeler.hece");
-    assert_eq!(output(words, "Çay, ılık çay.\nIlık İnce ince").0, "2  çay\n2  ılık\n2  ince\n");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ornekler");
+    let read = |path: PathBuf| std::fs::read_to_string(&path).map(|text| text.replace("\r\n", "\n"));
+    let mut count = 0;
+    for entry in std::fs::read_dir(&folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|extension| extension == "hece") {
+            let source = read(path.clone()).unwrap();
+            let input = read(path.with_extension("girdi")).unwrap_or_default();
+            let expected = read(path.with_extension("cikti")).unwrap_or_else(|_| panic!("{} için beklenen çıktı yok", path.display()));
+            assert_eq!(output(&source, &input), (expected, None), "{}", path.display());
+            count += 1;
+        }
+    }
+    assert!(count >= 8);
 }

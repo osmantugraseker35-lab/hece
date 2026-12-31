@@ -7,9 +7,6 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
-[lints]
-workspace = true
-
 [lib]
 crate-type = ["cdylib"]
 
@@ -17,3 +14,7 @@ crate-type = ["cdylib"]
 hece-derleyici = { path = "../derleyici" }
 libm = "0.2"
 wasmprinter = { version = "0.264", default-features = false }
+
+# Dışa açılan adlar `unsafe(no_mangle)` ister, çalışma alanının yasağı burada geçmez.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

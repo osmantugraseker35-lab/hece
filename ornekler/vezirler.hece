@@ -1,0 +1,43 @@
+// N vezir: hiçbiri öbürünü görmeden N x N tahtaya kaç türlü dizilir?
+
+yapı Tahta { boy: tam, sütunlar: [mantık], artan: [mantık], azalan: [mantık], yerler: [tam] }
+
+işlev diz(t: Tahta, satır: tam, bulununca: ([tam]) -> hiç) {
+  eğer satır == t.boy {
+    bulununca(t.yerler)
+    dön
+  }
+  her s içinde 0..t.boy {
+    sabit a = satır + s
+    sabit z = satır - s + t.boy
+    eğer t.sütunlar[s] veya t.artan[a] veya t.azalan[z] { atla }
+    t.işaretle(satır, s, doğru)
+    t.yerler[satır] = s
+    t.diz(satır + 1, bulununca)
+    t.işaretle(satır, s, yanlış)
+  }
+}
+
+işlev işaretle(t: Tahta, satır: tam, s: tam, dolu: mantık) {
+  t.sütunlar[s] = dolu
+  t.artan[satır + s] = dolu
+  t.azalan[satır - s + t.boy] = dolu
+}
+
+işlev boş_tahta(boy: tam) -> Tahta {
+  Tahta(boy: boy, sütunlar: liste(boy, yanlış), artan: liste(2 * boy, yanlış), azalan: liste(2 * boy, yanlış), yerler: liste(boy, 0))
+}
+
+her boy içinde 4..=9 {
+  değişken adet = 0
+  boş_tahta(boy).diz(0, _ -> { adet += 1 })
+  yaz("{boy} vezir: {adet}")
+}
+
+değişken çizildi = yanlış
+boş_tahta(8).diz(0, yerler -> {
+  eğer değil çizildi {
+    her s içinde yerler { yaz(". ".tekrarla(s) + "V " + ". ".tekrarla(7 - s)) }
+    çizildi = doğru
+  }
+})

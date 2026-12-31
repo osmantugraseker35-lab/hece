@@ -1,0 +1,55 @@
+// Conway'in Yaşam Oyunu: üç komşuyla doğulur, iki ya da üç komşuyla yaşanır. Tahtanın kenarları birleşiktir.
+
+sabit başlangıç = [
+  ".#..........",
+  "..#.........",
+  "###.........",
+  "............",
+  ".......###..",
+  "............",
+]
+
+işlev komşular(tahta: [[mantık]], satır: tam, sütun: tam) -> tam {
+  sabit boy = tahta.uzunluk()
+  sabit en = tahta[0].uzunluk()
+  değişken adet = 0
+  her ds içinde -1..=1 {
+    her dt içinde -1..=1 {
+      eğer ds == 0 ve dt == 0 { atla }
+      eğer tahta[(satır + ds + boy) % boy][(sütun + dt + en) % en] { adet += 1 }
+    }
+  }
+  adet
+}
+
+işlev sonraki(tahta: [[mantık]]) -> [[mantık]] {
+  sabit yeni: [[mantık]] = []
+  her s içinde 0..tahta.uzunluk() {
+    sabit sıra: [mantık] = []
+    her t içinde 0..tahta[s].uzunluk() {
+      sabit n = tahta.komşular(s, t)
+      sıra.ekle(n == 3 veya (n == 2 ve tahta[s][t]))
+    }
+    yeni.ekle(sıra)
+  }
+  yeni
+}
+
+işlev çiz(tahta: [[mantık]]) {
+  her sıra içinde tahta {
+    yaz(sıra.eşle(canlı -> eğer canlı { "#" } değilse { "." }).birleştir(""))
+  }
+}
+
+değişken tahta: [[mantık]] = []
+her satır içinde başlangıç {
+  sabit sıra: [mantık] = []
+  her harf içinde satır { sıra.ekle(harf == "#") }
+  tahta.ekle(sıra)
+}
+
+her nesil içinde 0..4 {
+  yaz("nesil {nesil}")
+  tahta.çiz()
+  tahta = tahta.sonraki()
+}

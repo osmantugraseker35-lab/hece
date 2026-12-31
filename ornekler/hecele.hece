@@ -1,0 +1,31 @@
+// Türkçe kelimeleri hecelerine ayırır.
+// Her hecede bir ünlü vardır, ünlüden hemen önceki ünsüz de o heceye katılır.
+
+işlev ünlü_mü(harf: metin) -> mantık {
+  "aeıioöuü".içerir(harf.küçük_harf())
+}
+
+işlev hecele(kelime: metin) -> [metin] {
+  sabit heceler: [metin] = []
+  değişken son = kelime.uzunluk()
+  değişken i = son - 1
+  sürece i >= 0 {
+    eğer ünlü_mü(kelime[i]) {
+      eğer i > 0 ve değil ünlü_mü(kelime[i - 1]) { i -= 1 }
+      heceler.ekle(kelime.dilim(i, son))
+      son = i
+    }
+    i -= 1
+  }
+  // Baştan artan ünsüzler ilk heceye aittir: "trafik", "spor"
+  eğer son > 0 {
+    eğer heceler.boş_mu() { dön [kelime] }
+    heceler.ekle(kelime.dilim(0, son) + heceler.çıkar())
+  }
+  heceler.ters()
+}
+
+sabit denemeler = "Işık ılık süt iç derken çekoslovakyalılaştıramadıklarımız trafik elektrik saat"
+her kelime içinde denemeler.böl(" ") {
+  yaz(kelime.hecele().birleştir("-"))
+}

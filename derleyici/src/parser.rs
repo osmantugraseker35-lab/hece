@@ -107,6 +107,12 @@ impl Parser {
         if self.eat(symbol) { Ok(span) } else { self.unexpected(&format!("`{symbol}`")) }
     }
 
+    /// Kullanılmayacak değere ad yerine `_` yazılabilir.
+    fn name_or_blank(&mut self, wanted: &str) -> Parsed<Name> {
+        let span = self.span();
+        if self.eat("_") { Ok(Name { text: "_".into(), span }) } else { self.name(wanted) }
+    }
+
     fn name(&mut self, wanted: &str) -> Parsed<Name> {
         let span = self.span();
         match &self.token().kind {
@@ -432,7 +438,7 @@ impl Parser {
 
     fn for_loop(&mut self) -> Parsed<StmtKind> {
         self.at += 1;
-        let name = self.name("Değişken adı")?;
+        let name = self.name_or_blank("Değişken adı")?;
         if !self.eat_keyword(Keyword::In) {
             return self.unexpected("`içinde`");
         }
@@ -454,7 +460,7 @@ impl Parser {
     fn at_lambda(&self) -> bool {
         let arrow = |at: usize| self.tokens.get(at).is_some_and(|token| token.kind == TokenKind::Symbol("->"));
         match self.token().kind {
-            TokenKind::Name(_) => arrow(self.at + 1),
+            TokenKind::Name(_) | TokenKind::Symbol("_") => arrow(self.at + 1),
             TokenKind::Symbol("(") => {
                 let mut depth = 0;
                 for (i, token) in self.tokens[self.at..].iter().enumerate() {
@@ -478,12 +484,12 @@ impl Parser {
         let start = self.span();
         let params = if self.eat("(") {
             self.separated(")", |parser| {
-                let name = parser.name("Parametre adı")?;
+                let name = parser.name_or_blank("Parametre adı")?;
                 let ty = if parser.eat(":") { Some(parser.type_expr()?) } else { None };
                 Ok((name, ty))
             })?
         } else {
-            vec![(self.name("Parametre adı")?, None)]
+            vec![(self.name_or_blank("Parametre adı")?, None)]
         };
         self.expect("->")?;
         let body = if self.is("{") { self.block()? } else { block_of(self.expr()?) };
