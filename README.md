@@ -53,17 +53,17 @@ If you use the old `hece.exe`, it cannot update itself: download `turkish-lang.e
 Needs Rust 1.98 or newer.
 
 ```
-cargo install --git https://github.com/osmantugraseker35-lab/turkish-lang hece
+cargo install --git https://github.com/osmantugraseker35-lab/turkish-lang hece-komut
 ```
 
 ```
-hece dosya.hece                 run it
-hece denetle dosya.hece         only show errors
-hece derle dosya.hece -o x.wasm write the module
-hece wat dosya.hece             readable form of the module
+hece dosya.hece                     run it
+hece check dosya.hece               only show errors
+hece compile dosya.hece -o x.wasm   write the module
+hece wat dosya.hece                 readable form of the module
 ```
 
-Error messages are Turkish; `--lang en` prints them in English. The playground follows the language you choose.
+Error messages are in English; `--lang tr` prints them in Turkish. The playground follows the language you choose.
 
 ## The language
 
@@ -134,7 +134,7 @@ The interpreter reads the same checked tree, so it cannot see mistakes in the pa
 
 ```
 cargo test
-TOHUM=5000 TOHUM_BASI=100000 cargo test -p hece --test fark
+TOHUM=5000 TOHUM_BASI=100000 cargo test -p hece-komut --test fark
 ```
 
 ## Speed
@@ -161,7 +161,7 @@ hece checks overflow on every integer operation; Rust in this build does not. Th
 ## Development
 
 ```
-cargo run -p hece -- ornekler/hecele.hece
+cargo run -p hece-komut -- ornekler/hecele.hece
 
 cd web
 npm install
@@ -230,7 +230,7 @@ Exe imzasız olduğu için Windows ilk açılışta uyarır: "Ek bilgi", sonra "
 Rust 1.98 ya da yenisi gerekir.
 
 ```
-cargo install --git https://github.com/osmantugraseker35-lab/turkish-lang hece
+cargo install --git https://github.com/osmantugraseker35-lab/turkish-lang hece-komut
 ```
 
 ```
@@ -240,7 +240,7 @@ hece derle dosya.hece -o x.wasm modülü yazar
 hece wat dosya.hece             modülün okunur hâli
 ```
 
-Hata iletileri Türkçedir, `--lang en` İngilizce yazar.
+Hata iletileri İngilizcedir, `--lang tr` Türkçe yazar.
 
 ## Dil
 
@@ -311,7 +311,7 @@ Yorumlayıcı aynı denetlenmiş ağacı okuduğundan çözümleyici ve tür den
 
 ```
 cargo test
-TOHUM=5000 TOHUM_BASI=100000 cargo test -p hece --test fark
+TOHUM=5000 TOHUM_BASI=100000 cargo test -p hece-komut --test fark
 ```
 
 ## Hız
@@ -338,7 +338,7 @@ hece her tam sayı işleminde taşmayı denetler, bu derlemedeki Rust denetlemez
 ## Geliştirme
 
 ```
-cargo run -p hece -- ornekler/hecele.hece
+cargo run -p hece-komut -- ornekler/hecele.hece
 
 cd web
 npm install

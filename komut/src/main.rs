@@ -24,12 +24,12 @@ struct Options {
 /// `--lang` öbür seçeneklerden önce okunur ki onların hatası da o dilde çıksın.
 fn language(args: &mut Vec<String>) -> Result<Lang, String> {
     let Some(at) = args.iter().position(|arg| arg == "--lang") else {
-        return Ok(Lang::Tr);
+        return Ok(Lang::En);
     };
     let lang = match args.get(at + 1).map(String::as_str) {
         Some("tr") => Lang::Tr,
         Some("en") => Lang::En,
-        _ => return Err(Code::BadLanguage.with(&[], Lang::Tr)),
+        _ => return Err(Code::BadLanguage.with(&[], Lang::En)),
     };
     args.drain(at..at + 2);
     Ok(lang)
@@ -41,20 +41,20 @@ fn options(mut args: Vec<String>) -> Result<Options, String> {
     let usage = say(Code::Usage, &[]);
     let mut args = args.into_iter().peekable();
     let action = match args.peek().map(String::as_str) {
-        Some("denetle") => Action::Check,
-        Some("derle") => Action::Compile,
+        Some("check" | "denetle") => Action::Check,
+        Some("compile" | "derle") => Action::Compile,
         Some("wat") => Action::Wat,
         Some(_) => Action::Run,
         None => return Err(usage),
     };
-    if matches!(args.peek().map(String::as_str), Some("denetle" | "derle" | "wat")) {
+    if !matches!(action, Action::Run) {
         args.next();
     }
     let (mut file, mut output, mut seed) = (None, None, None);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-o" => output = Some(args.next().ok_or_else(|| say(Code::NeedsFileName, &[]))?.into()),
-            "--tohum" => seed = Some(args.next().and_then(|seed| seed.parse().ok()).ok_or_else(|| say(Code::NeedsNumber, &[]))?),
+            "--seed" | "--tohum" => seed = Some(args.next().and_then(|seed| seed.parse().ok()).ok_or_else(|| say(Code::NeedsNumber, &[]))?),
             "-h" | "--help" | "--yardım" => return Err(usage),
             option if option.starts_with('-') => return Err(say(Code::UnknownOption, &[option, &usage])),
             _ if file.is_some() => return Err(say(Code::OneFile, &[&usage])),

@@ -427,20 +427,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "hece"
+name = "hece-derleyici"
+version = "0.1.0"
+dependencies = [
+ "wasm-encoder",
+]
+
+[[package]]
+name = "hece-komut"
 version = "0.1.0"
 dependencies = [
  "hece-derleyici",
  "libm",
  "wasmprinter",
  "wasmtime",
-]
-
-[[package]]
-name = "hece-derleyici"
-version = "0.1.0"
-dependencies = [
- "wasm-encoder",
 ]
 
 [[package]]

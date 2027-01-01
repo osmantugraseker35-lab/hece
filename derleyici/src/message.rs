@@ -601,22 +601,22 @@ messages! {
 
 Seçenekler:
   --tohum <sayı>    rastgele sayılar her çalıştırmada aynı olsun
-  --lang tr|en      iletilerin dili, varsayılan tr"#,
+  --lang tr|en      iletilerin dili, varsayılan en"#,
         r#"Usage:
   hece <file.hece>                       runs it
-  hece denetle <file.hece>               only checks for errors
-  hece derle <file.hece> [-o output]     writes a .wasm file
+  hece check <file.hece>                 only checks for errors
+  hece compile <file.hece> [-o output]   writes a .wasm file
   hece wat <file.hece>                   prints the generated code
 
 Options:
-  --tohum <number>  same random numbers on every run
-  --lang tr|en      language of the messages, tr by default"#;
+  --seed <number>   same random numbers on every run
+  --lang tr|en      language of the messages, en by default"#;
     NeedsFileName:
         r#"-o bir dosya adı ister"#,
         r#"-o needs a file name"#;
     NeedsNumber:
         r#"--tohum bir sayı ister"#,
-        r#"--tohum needs a number"#;
+        r#"--seed needs a number"#;
     BadLanguage:
         r#"--lang `tr` ya da `en` ister"#,
         r#"--lang needs `tr` or `en`"#;

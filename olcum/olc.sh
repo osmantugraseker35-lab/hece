@@ -2,7 +2,7 @@
 # Her ölçüm beş kez koşar, en kısa süre (ms) yazılır. Başlama süresi dahil değildir.
 set -e
 cd "$(dirname "$0")"
-cargo build --release -q -p hece
+cargo build --release -q -p hece-komut
 rustc -O --edition 2024 -o ../target/kiyas kiyas.rs
 en_kisa() {
   sonuc=""

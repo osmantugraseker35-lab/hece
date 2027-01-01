@@ -1,5 +1,5 @@
 [package]
-name = "hece"
+name = "hece-komut"
 description = "hece dilinin komut satırı aracı"
 version.workspace = true
 edition.workspace = true
@@ -9,6 +9,10 @@ repository.workspace = true
 
 [lib]
 name = "calistirici"
+
+[[bin]]
+name = "hece"
+path = "src/main.rs"
 
 [lints]
 workspace = true
