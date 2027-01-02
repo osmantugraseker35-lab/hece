@@ -2,7 +2,7 @@
 
 A small programming language with Turkish syntax that compiles to WebAssembly.
 
-**[Open in the browser](https://osmantugraseker35-lab.github.io/turkish-lang/?lang=en)** · **[Download for Windows](https://github.com/osmantugraseker35-lab/turkish-lang/releases/latest/download/turkish-lang.exe)**
+**[Open in the browser](https://osmantugraseker35-lab.github.io/turkish-lang/?lang=en)** · **[Download for Windows](https://github.com/osmantugraseker35-lab/turkish-lang/releases/latest/download/turkish-lang.exe)** · [More projects by Osman Tuğra Şeker](https://github.com/osmantugraseker35-lab)
 
 English · [Türkçe](#türkçe-hece)
 
@@ -181,7 +181,7 @@ npm run dev
 
 Sözdizimi Türkçe olan, WebAssembly'ye derlenen küçük bir programlama dili.
 
-**[Tarayıcıda aç](https://osmantugraseker35-lab.github.io/turkish-lang/?lang=tr)** · **[Windows için indir](https://github.com/osmantugraseker35-lab/turkish-lang/releases/latest/download/turkish-lang.exe)**
+**[Tarayıcıda aç](https://osmantugraseker35-lab.github.io/turkish-lang/?lang=tr)** · **[Windows için indir](https://github.com/osmantugraseker35-lab/turkish-lang/releases/latest/download/turkish-lang.exe)** · [Osman Tuğra Şeker’in diğer projeleri](https://github.com/osmantugraseker35-lab)
 
 [English](#turkish-lang) · Türkçe
 
